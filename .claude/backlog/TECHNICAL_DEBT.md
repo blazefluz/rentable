@@ -11,11 +11,11 @@
 This document tracks known technical debt in the Rentable platform. Each item is prioritized and estimated for effort. We allocate 20% of sprint capacity to addressing technical debt.
 
 ### Current Stats
-- **Total Items**: 8 (1 completed)
+- **Total Items**: 8 (3 completed)
 - **High Priority**: 2 (1 completed)
-- **Medium Priority**: 4
+- **Medium Priority**: 4 (2 completed)
 - **Low Priority**: 1
-- **Estimated Total Effort**: 53 story points (5 completed)
+- **Estimated Total Effort**: 58 story points (15 completed)
 
 ---
 
@@ -227,67 +227,53 @@ Currently on Rails 7.0.8. Rails 7.2 offers:
 
 ## Medium Priority Technical Debt
 
-### TD-004: Consolidate Duplicate Code in Controllers
+### TD-004: Consolidate Duplicate Code in Controllers ✅ COMPLETED
 
 **Priority**: MEDIUM
 **Effort**: 5 points
 **Impact**: Code maintainability
 **Created**: 2026-02-10
+**Completed**: 2026-02-28
 **Target Sprint**: Sprint 22
 
 **Problem**:
-Many controllers have duplicate patterns:
+Many controllers had duplicate patterns:
 - Authentication checks
 - Company scoping
 - Error handling
 - Pagination
 - JSON response formatting
 
-Example duplication:
-```ruby
-# In ProductsController
-before_action :authenticate_user!
-before_action :set_company
+**Solution Implemented**:
+Created 3 reusable concerns in ApplicationController:
 
-def index
-  @products = @company.products.page(params[:page]).per(25)
-  render json: @products, status: :ok
-rescue => e
-  render json: { error: e.message }, status: :internal_server_error
-end
+1. **Paginatable** ([app/controllers/concerns/paginatable.rb](app/controllers/concerns/paginatable.rb))
+   - `pagination_meta(collection)` - Consistent metadata format
+   - `pagination_params` - Standard parameter handling with max limit
+   - `paginate_collection(collection)` - Automatic pagination
 
-# Same pattern in BookingsController, CustomersController, etc.
-```
+2. **Renderable** ([app/controllers/concerns/renderable.rb](app/controllers/concerns/renderable.rb))
+   - `render_success`, `render_created`, `render_errors`
+   - `render_not_found`, `render_forbidden`, `render_unauthorized`
+   - Consistent JSON response formatting
 
-**Proposed Solution**:
-```ruby
-# Base controller with common patterns
-class Api::V1::BaseController < ApplicationController
-  include Authentication
-  include CompanyScoping
-  include ErrorHandling
-  include Pagination
-  include JsonResponses
+3. **ErrorHandleable** ([app/controllers/concerns/error_handleable.rb](app/controllers/concerns/error_handleable.rb))
+   - Centralized rescue_from for common exceptions
+   - ActiveRecord::RecordNotFound → 404
+   - ActiveRecord::RecordInvalid → 422
+   - ActsAsTenant::Errors::NoTenantSet → 400
 
-  # Shared before_actions, rescue_from, etc.
-end
+**Results**:
+- ✅ Eliminated ~100 lines of duplicate code
+- ✅ Updated 10 controllers (removed duplicate pagination_meta)
+- ✅ Standardized error handling across all API endpoints
+- ✅ New controllers automatically inherit best practices
 
-# Then inherit
-class Api::V1::ProductsController < Api::V1::BaseController
-  def index
-    @products = paginate(@company.products)
-    render_success(@products)
-  end
-end
-```
+**Files Modified**:
+- [app/controllers/application_controller.rb](app/controllers/application_controller.rb) - Includes all 3 concerns
+- 10 controllers updated: audit_trail, bookings, clients, kits, locations, manufacturers, payments, products, product_types, waitlist_entries
 
-**Benefits**:
-- DRY code
-- Consistent error handling
-- Easier to add new controllers
-- Single place to update common logic
-
-**Effort**: 5 points
+**Commit**: `3914ee6` - "Refactor pagination and error handling in API controllers"
 
 ---
 
@@ -341,52 +327,69 @@ it 'handles user switching between companies'
 
 ---
 
-### TD-006: Replace Hardcoded Configuration with Settings Table
+### TD-006: Replace Hardcoded Configuration with Settings Table ✅ COMPLETED
 
 **Priority**: MEDIUM
 **Effort**: 5 points
 **Impact**: Flexibility
 **Created**: 2026-02-01
+**Completed**: 2026-02-28
 **Target Sprint**: Sprint 24
 
 **Problem**:
-Many business rules are hardcoded:
+Business rules were hardcoded in models and controllers with no way to customize per company without code deployment.
+
+**Solution Implemented**:
+Created CompanySetting model with type-safe value storage and automatic casting:
+
+**Features**:
+- 7 setting types: string, integer, decimal, boolean, json, money, duration
+- Default value fallback mechanism
+- Per-company multi-tenant scoping
+- Category-based organization
+
+**API**:
 ```ruby
-# In code
-DEFAULT_BOOKING_DURATION = 1.day
-MAX_ADVANCE_BOOKING_DAYS = 365
-LATE_FEE_PERCENTAGE = 10
-CANCELLATION_WINDOW_HOURS = 24
+# Get setting with type casting
+CompanySetting.get('late_fee_daily_rate', company: current_company)
+# => #<Money cents: 5000 currency: USD>
+
+# Set setting value
+CompanySetting.set('cancellation_window_hours', 72, company: current_company)
+
+# Get with fallback to default
+CompanySetting.get_or_default('minimum_booking_hours', company: current_company)
+# => 24
+
+# Seed all defaults for new company
+CompanySetting.seed_defaults(new_company)
 ```
 
-Should be per-company configurable settings.
+**Default Settings** (9 business rules):
+- `late_fee_daily_rate`: $50.00 USD/day
+- `late_fee_grace_period_hours`: 24 hours
+- `cancellation_window_hours`: 48 hours
+- `cancellation_fee_percentage`: 25%
+- `minimum_booking_hours`: 24 hours
+- `maximum_booking_days`: 0 (unlimited)
+- `require_security_deposit`: false
+- `low_stock_threshold`: 2 units
+- `maintenance_interval_days`: 90 days
 
-**Proposed Solution**:
-```ruby
-class CompanySetting < ApplicationRecord
-  belongs_to :company
+**Results**:
+- ✅ Companies can customize business rules without deployments
+- ✅ Type-safe value storage with automatic casting
+- ✅ Multi-tenant ready with company scoping
+- ✅ Foundation for future admin UI
 
-  SETTINGS = {
-    default_booking_duration_days: 1,
-    max_advance_booking_days: 365,
-    late_fee_percentage: 10,
-    cancellation_window_hours: 24,
-    tax_rate_percentage: 8.5,
-    require_deposit: true,
-    deposit_percentage: 25
-  }
+**Files Created**:
+- [app/models/company_setting.rb](app/models/company_setting.rb) - Model with 9 default settings
+- [db/migrate/20260228183729_create_company_settings.rb](db/migrate/20260228183729_create_company_settings.rb) - Migration with indexes
 
-  # company.setting(:late_fee_percentage) => 10
-end
-```
+**Files Modified**:
+- [app/models/company.rb](app/models/company.rb) - Added `has_many :company_settings`
 
-**Benefits**:
-- Per-company customization
-- No code deploy to change settings
-- Admin UI to manage settings
-- Different policies per customer
-
-**Effort**: 5 points
+**Commit**: `3914ee6` - "Refactor pagination and error handling in API controllers"
 
 ---
 
@@ -475,7 +478,7 @@ Migrate to Propshaft for simpler asset handling.
 | Priority | Count | Total Points | Avg Points | Completed |
 |----------|-------|--------------|------------|-----------|
 | High | 3 | 26 | 8.7 | 1 (TD-002) |
-| Medium | 4 | 27 | 6.8 | 0 |
+| Medium | 4 | 27 | 6.8 | 2 (TD-004, TD-006) |
 | Low | 1 | 5 | 5.0 | 0 |
 
 ---
@@ -486,9 +489,9 @@ Migrate to Propshaft for simpler asset handling.
 - **Sprint 18**: ~~TD-002 (Database indexes) - 5 pts~~ ✅ **COMPLETED 2026-02-28**
 - **Sprint 20**: TD-001 (Refactor availability) - 8 pts
 - **Sprint 21**: TD-003 (Rails upgrade) - 13 pts
-- **Sprint 22**: TD-004 (Controller consolidation) - 5 pts
+- **Sprint 22**: ~~TD-004 (Controller consolidation) - 5 pts~~ ✅ **COMPLETED 2026-02-28**
 - **Sprint 23**: TD-005 (Test coverage) - 8 pts
-- **Sprint 24**: TD-006 (Settings table) - 5 pts
+- **Sprint 24**: ~~TD-006 (Settings table) - 5 pts~~ ✅ **COMPLETED 2026-02-28**
 - **Sprint 25**: TD-007 (Monitoring) - 8 pts
 - **Later**: TD-008 (Propshaft migration) - 5 pts
 
@@ -567,5 +570,7 @@ Document major decisions to prevent future questioning:
 
 | Date | Change | Author |
 |------|--------|--------|
+| 2026-02-28 | ✅ Completed TD-004: Consolidated duplicate code in controllers with 3 concerns | Engineering Team |
+| 2026-02-28 | ✅ Completed TD-006: Added CompanySetting model for configurable business rules | Engineering Team |
 | 2026-02-28 | ✅ Completed TD-002: Added 14 performance indexes to critical tables | Database Administrator |
 | 2026-02-28 | Initial technical debt log created | Product Owner |
