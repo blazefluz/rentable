@@ -122,9 +122,9 @@ module Financial
       if product.respond_to?(:accumulated_maintenance_cost_cents) && product.accumulated_maintenance_cost_cents
         product.accumulated_maintenance_cost_cents
       elsif defined?(MaintenanceJob)
-        MaintenanceJob.where(product: product)
+        MaintenanceJob.where(product_id: product.id)
                       .where(status: :completed)
-                      .sum(:total_cost_cents)
+                      .sum(:cost_cents)
       else
         0
       end

@@ -184,7 +184,7 @@ module Financial
     def calculate_maintenance_costs
       if defined?(MaintenanceJob)
         MaintenanceJob.where(company_id: company.id)
-                      .where('completed_at >= ? AND completed_at <= ?', start_date, end_date)
+                      .where('completed_date >= ? AND completed_date <= ?', start_date, end_date)
                       .where(status: :completed)
                       .sum(:cost_cents)
       else
