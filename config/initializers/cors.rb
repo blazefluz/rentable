@@ -10,7 +10,8 @@ Rails.application.config.middleware.insert_before 0, Rack::Cors do
             'http://localhost:5173',  # Vite default
             'http://127.0.0.1:3000',
             /\Ahttp:\/\/localhost:\d+\z/,  # Any localhost port
-            /\Ahttp:\/\/127\.0\.0\.1:\d+\z/  # Any 127.0.0.1 port
+            /\Ahttp:\/\/127\.0\.0\.1:\d+\z/,  # Any 127.0.0.1 port
+            /\Ahttp:\/\/[a-zA-Z0-9-]+\.localhost:\d+\z/  # Any subdomain.localhost port (for multi-tenant)
 
     resource '/api/*',
       headers: :any,

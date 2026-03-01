@@ -1,5 +1,6 @@
 class PricingRule < ApplicationRecord
-  include ActsAsTenant
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
 
   # Audit trail
   has_paper_trail

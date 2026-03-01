@@ -1,6 +1,4 @@
 class LocationHistory < ApplicationRecord
-  include ActsAsTenant
-
   # Associations
   belongs_to :trackable, polymorphic: true
   belongs_to :location, class_name: "Location"

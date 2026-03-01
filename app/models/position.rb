@@ -1,4 +1,10 @@
 class Position < ApplicationRecord
+  # Tenant association
+  belongs_to :company
+
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
+
   belongs_to :instance
   has_many :user_positions, dependent: :destroy
   has_many :users, through: :user_positions

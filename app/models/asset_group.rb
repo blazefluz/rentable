@@ -1,5 +1,6 @@
 class AssetGroup < ApplicationRecord
-  include ActsAsTenant
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
 
   has_many :asset_group_products, dependent: :destroy
   has_many :products, through: :asset_group_products

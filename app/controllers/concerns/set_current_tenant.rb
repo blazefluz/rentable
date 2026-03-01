@@ -21,28 +21,47 @@ module SetCurrentTenant
   end
 
   def find_company_from_request
-    host = request.host
-
-    # Remove port if present
-    host = host.split(':').first
-
     # Skip for certain controllers/actions
     return nil if skip_tenant_resolution?
 
-    # Try custom domain first
+    # 1. If authenticated, prioritize user's company for security
+    # This prevents token hijacking across companies
+    if current_user
+      return current_user.company
+    end
+
+    # 2. Try custom header (for API requests from subdomain frontends)
+    if request.headers['X-Company-Subdomain'].present?
+      subdomain = request.headers['X-Company-Subdomain']
+      company = Company.active.find_by('LOWER(subdomain) = ?', subdomain.downcase)
+      return company if company
+    end
+
+    # 3. Try to extract from Origin header (CORS requests)
+    if request.headers['Origin'].present?
+      origin = URI.parse(request.headers['Origin'])
+      subdomain = extract_subdomain(origin.host)
+      if subdomain.present?
+        company = Company.active.find_by('LOWER(subdomain) = ?', subdomain.downcase)
+        return company if company
+      end
+    end
+
+    # 4. Try custom domain from Host header
+    host = request.host.split(':').first
     company = Company.active.find_by('LOWER(custom_domain) = ?', host.downcase)
     return company if company
 
-    # Try subdomain
+    # 5. Try subdomain from Host header
     subdomain = extract_subdomain(host)
     if subdomain.present?
       company = Company.active.find_by('LOWER(subdomain) = ?', subdomain.downcase)
       return company if company
     end
 
-    # In development/test, use first company or user's company
+    # 6. In development/test, use first company as fallback for unauthenticated requests
     if Rails.env.development? || Rails.env.test?
-      return current_user&.company || Company.first
+      return Company.first
     end
 
     nil
@@ -70,9 +89,15 @@ module SetCurrentTenant
   def verify_tenant_access
     return unless @current_company
 
-    # Verify user belongs to this company
+    # Verify user belongs to this company (critical security check)
     if current_user && current_user.company_id != @current_company.id
-      render json: { error: 'Unauthorized access to this company' }, status: :forbidden
+      Rails.logger.warn "[SECURITY] User #{current_user.id} (#{current_user.email}) from company #{current_user.company_id} attempted to access company #{@current_company.id}"
+
+      render json: {
+        error: 'Unauthorized access to this company',
+        details: 'Your account does not have access to this company'
+      }, status: :forbidden
+      return
     end
 
     # Verify company is active

@@ -1,6 +1,4 @@
 class Comment < ApplicationRecord
-  include ActsAsTenant
-
   # Associations
   belongs_to :commentable, polymorphic: true
   belongs_to :user

@@ -1,4 +1,10 @@
 class ProductCollection < ApplicationRecord
+  # Tenant association
+  belongs_to :company
+
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
+
   # Associations
   has_many :product_collection_items, -> { order(position: :asc) }, dependent: :destroy
   has_many :products, through: :product_collection_items

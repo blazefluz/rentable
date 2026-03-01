@@ -1,5 +1,8 @@
 # app/models/user.rb
 class User < ApplicationRecord
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
+
   has_secure_password
 
   # Associations

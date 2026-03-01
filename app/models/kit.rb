@@ -1,9 +1,12 @@
 # app/models/kit.rb
 class Kit < ApplicationRecord
-  include ActsAsTenant
-
   # Tenant association
-  belongs_to :company, optional: true
+  belongs_to :company
+
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
+
+
 
   # Associations
   has_many :kit_items, dependent: :destroy

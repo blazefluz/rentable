@@ -2,6 +2,9 @@
 # Configurable business rules and settings per company
 # Replaces hardcoded values for late fees, cancellation windows, etc.
 class CompanySetting < ApplicationRecord
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
+
   # Multi-tenancy
   belongs_to :company
 

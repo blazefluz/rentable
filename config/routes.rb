@@ -360,12 +360,10 @@ Rails.application.routes.draw do
       get 'qr_codes/booking/:id', to: 'qr_codes#booking', as: :qr_code_booking
 
       # AR Reports
-      namespace :ar_reports do
-        get 'aging', to: 'ar_reports#aging'
-        get 'summary', to: 'ar_reports#summary'
-        get 'by_client', to: 'ar_reports#by_client'
-        get 'overdue_list', to: 'ar_reports#overdue_list'
-      end
+      get 'ar_reports/aging', to: 'ar_reports#aging'
+      get 'ar_reports/summary', to: 'ar_reports#summary'
+      get 'ar_reports/by_client', to: 'ar_reports#by_client'
+      get 'ar_reports/overdue_list', to: 'ar_reports#overdue_list'
 
       # Email Marketing
       resources :email_campaigns do

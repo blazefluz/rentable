@@ -1,7 +1,7 @@
 # app/models/maintenance_schedule.rb
 class MaintenanceSchedule < ApplicationRecord
-  include ActsAsTenant
-  acts_as_tenant(:company)
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
 
   # Associations
   belongs_to :product

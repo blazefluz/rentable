@@ -1,6 +1,4 @@
 class ProductInstance < ApplicationRecord
-  include ActsAsTenant
-
   # Audit trail
   has_paper_trail
 
@@ -41,7 +39,7 @@ class ProductInstance < ApplicationRecord
     due_soon: 1,
     overdue: 2,
     in_maintenance: 3
-  }, prefix: true, _default: :current
+  }, prefix: true, default: :current
 
   # Monetize
   monetize :purchase_price_cents, as: :purchase_price, with_model_currency: :purchase_price_currency, allow_nil: true

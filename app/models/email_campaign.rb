@@ -1,7 +1,8 @@
 # frozen_string_literal: true
 
 class EmailCampaign < ApplicationRecord
-  include ActsAsTenant
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
 
   # Enums
   enum :campaign_type, {

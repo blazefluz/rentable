@@ -1,4 +1,10 @@
 class Contract < ApplicationRecord
+  # Tenant association
+  belongs_to :company
+
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
+
   belongs_to :booking, optional: true
   has_many :contract_signatures, dependent: :destroy
   has_many :signers, through: :contract_signatures, source: :user

@@ -1,6 +1,4 @@
 class BookingLineItemInstance < ApplicationRecord
-  include ActsAsTenant
-
   # Associations
   belongs_to :booking_line_item
   belongs_to :product_instance

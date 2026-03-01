@@ -1,13 +1,15 @@
 # app/models/booking.rb
 class Booking < ApplicationRecord
-  include ActsAsTenant
   include EmailTriggerable
 
   # Audit trail
   has_paper_trail
 
   # Tenant association
-  belongs_to :company, optional: true
+  belongs_to :company
+
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
 
   # Associations
   has_many :booking_line_items, dependent: :destroy

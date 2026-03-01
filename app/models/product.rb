@@ -1,7 +1,7 @@
 # app/models/product.rb
 class Product < ApplicationRecord
-  include ActsAsTenant
-  acts_as_tenant(:company)
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
 
   # Audit trail
   has_paper_trail

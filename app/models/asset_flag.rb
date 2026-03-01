@@ -1,5 +1,6 @@
 class AssetFlag < ApplicationRecord
-  include ActsAsTenant
+  # Tenant scoping
+  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
 
   has_many :product_asset_flags, dependent: :destroy
   has_many :products, through: :product_asset_flags
