@@ -186,7 +186,7 @@ module Financial
         MaintenanceJob.where(company: company)
                       .where('completed_at >= ? AND completed_at <= ?', start_date, end_date)
                       .where(status: :completed)
-                      .sum(:total_cost_cents)
+                      .sum(:cost_cents)
       else
         # Fallback to expense tracking
         Expense.where(company: company)

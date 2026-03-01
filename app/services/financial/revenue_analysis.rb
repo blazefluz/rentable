@@ -9,7 +9,7 @@ module Financial
 
     # Revenue breakdown by product category
     def by_category(start_date, end_date)
-      results = BookingLineItem.joins(:booking, :bookable)
+      results = BookingLineItem.joins(:booking)
                                 .where(bookings: { company_id: company.id })
                                 .where('bookings.start_date >= ? AND bookings.start_date <= ?', start_date, end_date)
                                 .where(bookable_type: 'Product')
