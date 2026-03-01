@@ -91,6 +91,8 @@ module Api
       private
 
       def set_booking
+        return unless params[:booking_id]
+
         @booking = Booking.find(params[:booking_id])
       rescue ActiveRecord::RecordNotFound
         render json: { error: "Booking not found" }, status: :not_found
