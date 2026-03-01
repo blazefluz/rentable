@@ -113,7 +113,7 @@ module Financial
         BookingLineItem.where(bookable: product)
                        .joins(:booking)
                        .where('bookings.status IN (?)', [Booking.statuses[:confirmed], Booking.statuses[:in_progress], Booking.statuses[:completed]])
-                       .sum(:line_total_cents)
+                       .sum('booking_line_items.price_cents * booking_line_items.quantity')
       end
     end
 

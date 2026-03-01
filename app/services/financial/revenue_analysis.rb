@@ -15,7 +15,7 @@ module Financial
                                 .where(bookable_type: 'Product')
                                 .joins("INNER JOIN products ON products.id = booking_line_items.bookable_id")
                                 .group('products.category')
-                                .sum(:line_total_cents)
+                                .sum('booking_line_items.price_cents * booking_line_items.quantity')
 
       total_revenue = results.values.sum
 
@@ -38,7 +38,7 @@ module Financial
 
     # Revenue breakdown by client
     def by_client(start_date, end_date, limit: 10)
-      results = Booking.where(company: company)
+      results = Booking.where(company_id: company.id)
                        .where('start_date >= ? AND start_date <= ?', start_date, end_date)
                        .joins(:client)
                        .group('clients.id', 'clients.name')
@@ -46,7 +46,7 @@ module Financial
                        .order('revenue_cents DESC')
                        .limit(limit)
 
-      total_revenue = Booking.where(company: company)
+      total_revenue = Booking.where(company_id: company.id)
                              .where('start_date >= ? AND start_date <= ?', start_date, end_date)
                              .sum(:total_price_cents)
 
@@ -79,14 +79,14 @@ module Financial
                                 .where(bookable_type: 'Product')
                                 .joins("INNER JOIN products ON products.id = booking_line_items.bookable_id")
                                 .group('products.id', 'products.name')
-                                .select('products.id as product_id, products.name as product_name, SUM(booking_line_items.line_total_cents) as revenue_cents, SUM(booking_line_items.quantity) as quantity_rented, COUNT(DISTINCT bookings.id) as booking_count')
+                                .select('products.id as product_id, products.name as product_name, SUM(booking_line_items.price_cents * booking_line_items.quantity) as revenue_cents, SUM(booking_line_items.quantity) as quantity_rented, COUNT(DISTINCT bookings.id) as booking_count')
                                 .order('revenue_cents DESC')
                                 .limit(limit)
 
       total_revenue = BookingLineItem.joins(:booking)
                                      .where(bookings: { company_id: company.id })
                                      .where('bookings.start_date >= ? AND bookings.start_date <= ?', start_date, end_date)
-                                     .sum(:line_total_cents)
+                                     .sum('booking_line_items.price_cents * booking_line_items.quantity')
 
       products = results.map do |result|
         {
@@ -117,7 +117,7 @@ module Financial
         month_start = Date.new(year, month, 1)
         month_end = month_start.end_of_month
 
-        revenue = Booking.where(company: company)
+        revenue = Booking.where(company_id: company.id)
                          .where('start_date >= ? AND start_date <= ?', month_start, month_end)
                          .sum(:total_price_cents)
 
@@ -153,7 +153,7 @@ module Financial
         month_start = (current_month - i.months).beginning_of_month
         month_end = month_start.end_of_month
 
-        revenue = Booking.where(company: company)
+        revenue = Booking.where(company_id: company.id)
                          .where('start_date >= ? AND start_date <= ?', month_start, month_end)
                          .sum(:total_price_cents)
 
@@ -189,7 +189,7 @@ module Financial
 
     # Revenue by client industry
     def by_industry(start_date, end_date)
-      results = Booking.where(company: company)
+      results = Booking.where(company_id: company.id)
                        .where('start_date >= ? AND start_date <= ?', start_date, end_date)
                        .joins(:client)
                        .where.not(clients: { industry: nil })
@@ -217,7 +217,7 @@ module Financial
 
     # Revenue by location (if multi-location)
     def by_location(start_date, end_date)
-      results = Booking.where(company: company)
+      results = Booking.where(company_id: company.id)
                        .where('start_date >= ? AND start_date <= ?', start_date, end_date)
                        .joins(:venue_location)
                        .group('locations.id', 'locations.name')

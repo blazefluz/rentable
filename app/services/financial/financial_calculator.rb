@@ -137,7 +137,7 @@ module Financial
 
     def calculate_equipment_depreciation
       # Calculate depreciation for all products used during the period
-      Product.where(company: company)
+      Product.where(company_id: company.id)
              .where.not(purchase_price_cents: nil)
              .sum do |product|
                product.depreciation_for_period(start_date, end_date)
@@ -183,13 +183,13 @@ module Financial
 
     def calculate_maintenance_costs
       if defined?(MaintenanceJob)
-        MaintenanceJob.where(company: company)
+        MaintenanceJob.where(company_id: company.id)
                       .where('completed_at >= ? AND completed_at <= ?', start_date, end_date)
                       .where(status: :completed)
                       .sum(:cost_cents)
       else
         # Fallback to expense tracking
-        Expense.where(company: company)
+        Expense.where(company_id: company.id)
                .where(category: :maintenance)
                .for_period(start_date, end_date)
                .sum(:amount_cents)
@@ -198,14 +198,14 @@ module Financial
 
     def calculate_delivery_costs
       # Internal delivery costs (not charged to customers)
-      Expense.where(company: company)
+      Expense.where(company_id: company.id)
              .where(category: :delivery)
              .for_period(start_date, end_date)
              .sum(:amount_cents)
     end
 
     def calculate_tracked_expenses
-      Expense.where(company: company)
+      Expense.where(company_id: company.id)
              .for_period(start_date, end_date)
              .group(:category)
              .sum(:amount_cents)
