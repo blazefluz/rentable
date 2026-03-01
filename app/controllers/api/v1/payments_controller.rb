@@ -13,8 +13,10 @@ module Api
           @payments = @booking.payments.active
                              .order(payment_date: :desc)
         else
-          # Standalone route - all payments
-          @payments = Payment.includes(:booking)
+          # Standalone route - all payments for current company
+          @payments = Payment.joins(:booking)
+                            .where(bookings: { company_id: @current_company.id })
+                            .includes(:booking)
                             .active
                             .order(payment_date: :desc)
                             .page(params[:page])
@@ -121,7 +123,7 @@ module Api
         {
           id: payment.id,
           booking_id: payment.booking_id,
-          booking_reference: payment.booking.reference_number,
+          booking_reference: payment.booking&.reference_number,
           payment_type: payment.payment_type,
           amount: {
             amount: payment.amount_cents,
@@ -139,9 +141,8 @@ module Api
       end
 
       def payment_detail_json(payment)
-        payment_json(payment).merge({
-          comment: payment.comment,
-          booking: {
+        booking_data = if payment.booking
+          {
             id: payment.booking.id,
             reference_number: payment.booking.reference_number,
             customer_name: payment.booking.customer_name,
@@ -152,6 +153,13 @@ module Api
             },
             balance_due: payment.booking.balance_due
           }
+        else
+          nil
+        end
+
+        payment_json(payment).merge({
+          comment: payment.comment,
+          booking: booking_data
         })
       end
 
