@@ -1,6 +1,6 @@
 class Api::V1::CompaniesController < ApplicationController
   skip_before_action :authenticate_user!, only: [:signup, :create, :check_subdomain]
-  skip_before_action :set_current_tenant, only: [:signup, :create, :check_subdomain], if: :method_defined?(:set_current_tenant)
+  skip_before_action :set_current_tenant, only: [:signup, :create, :check_subdomain]
   before_action :set_company, only: [:show, :update, :settings, :branding]
   before_action :authorize_company_admin, only: [:update, :settings, :branding]
 
