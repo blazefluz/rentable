@@ -317,6 +317,20 @@ module Api
           fully_paid: booking.fully_paid?,
           default_discount: booking.default_discount,
           items_count: booking.booking_line_items.count,
+          booking_line_items: booking.booking_line_items.active.map do |item|
+            {
+              id: item.id,
+              bookable_type: item.bookable_type,
+              bookable_id: item.bookable_id,
+              bookable_name: item.bookable&.name,
+              quantity: item.quantity,
+              price: item.price ? {
+                amount: item.price.cents,
+                currency: item.price.currency.to_s,
+                formatted: item.price.format
+              } : nil
+            }
+          end,
           payments_count: booking.payments.active.count,
           created_at: booking.created_at,
           updated_at: booking.updated_at
