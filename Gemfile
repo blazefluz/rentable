@@ -68,7 +68,7 @@ end
 
 group :test do
   gem "simplecov", require: false
-  gem "webmock", "~> 3.24"
+  gem "webmock", "~> 3.26"
   gem "vcr", "~> 6.3"
 end
 
