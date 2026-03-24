@@ -94,6 +94,42 @@ class Api::V1::TaxRatesController < ApplicationController
     }, status: :ok
   end
 
+  # GET /api/v1/tax_rates/defaults
+  # Get default tax rates
+  def defaults
+    render json: {
+      product_default: TaxRate.default_product_rate,
+      customer_default: TaxRate.default_customer_rate,
+      general_defaults: TaxRate.defaults
+    }, status: :ok
+  end
+
+  # POST /api/v1/tax_rates/:id/set_product_default
+  # Set as default product tax rate
+  def set_product_default
+    set_tax_rate
+    @tax_rate.set_as_product_default!
+    render json: {
+      message: "#{@tax_rate.name} is now the default product tax rate",
+      tax_rate: @tax_rate
+    }, status: :ok
+  rescue => e
+    render json: { error: e.message }, status: :unprocessable_entity
+  end
+
+  # POST /api/v1/tax_rates/:id/set_customer_default
+  # Set as default customer tax rate
+  def set_customer_default
+    set_tax_rate
+    @tax_rate.set_as_customer_default!
+    render json: {
+      message: "#{@tax_rate.name} is now the default customer tax rate",
+      tax_rate: @tax_rate
+    }, status: :ok
+  rescue => e
+    render json: { error: e.message }, status: :unprocessable_entity
+  end
+
   private
 
   def set_tax_rate
@@ -108,6 +144,7 @@ class Api::V1::TaxRatesController < ApplicationController
       :tax_code,
       :tax_type,
       :calculation_method,
+      :application_method,
       :rate,
       :rate_cents,
       :country,
@@ -122,7 +159,13 @@ class Api::V1::TaxRatesController < ApplicationController
       :minimum_amount_cents,
       :maximum_amount_cents,
       :compound,
-      :position
+      :position,
+      :is_default,
+      :is_product_default,
+      :is_customer_default,
+      :description,
+      :component_type,
+      :parent_tax_rate_id
     )
   end
 end

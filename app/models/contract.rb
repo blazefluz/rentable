@@ -38,6 +38,10 @@ class Contract < ApplicationRecord
   validates :status, presence: true
   validates :version, presence: true
 
+  # Callbacks
+  before_validation :generate_contract_number, on: :create
+  before_validation :set_version, on: :create
+
   # Scopes
   scope :active_contracts, -> { where(deleted: false, status: [:active, :pending_signature, :partially_signed, :fully_signed]) }
   scope :templates, -> { where(template: true, deleted: false) }
@@ -203,5 +207,22 @@ class Contract < ApplicationRecord
       variables: variables.except('void_reason', 'voided_at'),
       effective_date: Date.today
     )
+  end
+
+  private
+
+  def generate_contract_number
+    return if contract_number.present?
+
+    sequence = DocumentNumberSequence.find_or_create_for_company(
+      company: company,
+      sequence_type: :contract
+    )
+
+    self.contract_number = sequence.next_number
+  end
+
+  def set_version
+    self.version ||= '1.0'
   end
 end

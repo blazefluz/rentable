@@ -17,10 +17,35 @@ class StaffAssignment < ApplicationRecord
   validates :user_id, presence: true
   validates :staff_role_id, presence: true
   validates :booking_id, presence: true
+  validates :user_id, uniqueness: {
+    scope: [:staff_role_id, :booking_id],
+    conditions: -> { where(deleted: [false, nil]) },
+    message: 'is already assigned to this role for this booking'
+  }
 
   after_initialize :set_defaults
   after_create :update_staff_role_filled_count
-  after_destroy :update_staff_role_filled_count
+  after_save :update_staff_role_filled_count, if: :saved_change_to_deleted?
+
+  def confirm!
+    update!(status: :confirmed)
+  end
+
+  def start!
+    update!(status: :in_progress)
+  end
+
+  def complete!
+    update!(status: :completed)
+  end
+
+  def cancel!
+    update!(status: :cancelled)
+  end
+
+  def soft_delete!
+    update(deleted: true)
+  end
 
   private
 
@@ -30,6 +55,6 @@ class StaffAssignment < ApplicationRecord
   end
 
   def update_staff_role_filled_count
-    staff_role.update(filled_count: staff_role.staff_assignments.active.count)
+    staff_role.update_column(:filled_count, staff_role.staff_assignments.active.count)
   end
 end

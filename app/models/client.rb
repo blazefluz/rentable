@@ -31,6 +31,7 @@ class Client < ApplicationRecord
   has_many :client_surveys, dependent: :destroy
   belongs_to :parent_client, class_name: 'Client', foreign_key: 'parent_client_id', optional: true
   has_many :child_clients, class_name: 'Client', foreign_key: 'parent_client_id', dependent: :nullify
+  belongs_to :tax_rate, optional: true
 
   # Money
   monetize :account_value_cents, allow_nil: true, with_model_currency: :account_value_currency
@@ -383,6 +384,37 @@ class Client < ApplicationRecord
 
       primary
     end
+  end
+
+  # Tax-related methods
+
+  # Get effective tax rate (client's tax rate or default)
+  def effective_tax_rate
+    return nil if tax_exempt?
+    tax_rate || TaxRate.default_customer_rate
+  end
+
+  # Mark client as tax exempt
+  def mark_tax_exempt!(exempt_id: nil, reason: nil)
+    update!(
+      tax_exempt: true,
+      tax_exempt_id: exempt_id,
+      tax_exempt_reason: reason
+    )
+  end
+
+  # Remove tax exemption
+  def remove_tax_exemption!
+    update!(
+      tax_exempt: false,
+      tax_exempt_id: nil,
+      tax_exempt_reason: nil
+    )
+  end
+
+  # Check if has tax exemption certificate
+  def has_tax_exemption_certificate?
+    tax_exempt? && tax_exempt_id.present?
   end
 
   after_initialize :set_defaults

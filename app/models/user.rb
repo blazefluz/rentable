@@ -19,6 +19,8 @@ class User < ApplicationRecord
   has_many :created_invitation_codes, class_name: 'InvitationCode', foreign_key: :created_by_id, dependent: :nullify
   has_many :comments, dependent: :destroy
   has_many :comment_upvotes, dependent: :destroy
+  has_many :staff_applications, dependent: :destroy
+  has_many :staff_assignments, dependent: :destroy
 
   # Enums
   enum :role, {

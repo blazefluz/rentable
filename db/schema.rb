@@ -10,7 +10,7 @@
 #
 # It's strongly recommended that you check this file into your version control system.
 
-ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
+ActiveRecord::Schema[8.1].define(version: 2026_03_02_120000) do
   # These are extensions that must be enabled in order to support this database
   enable_extension "pg_catalog.plpgsql"
   enable_extension "pgcrypto"
@@ -337,6 +337,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.integer "status", default: 0, null: false
     t.integer "subtotal_cents"
     t.string "subtotal_currency"
+    t.jsonb "tax_breakdown", default: {}
     t.boolean "tax_exempt"
     t.string "tax_exempt_certificate"
     t.text "tax_exempt_reason"
@@ -388,6 +389,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.index ["security_deposit_status"], name: "index_bookings_on_security_deposit_status"
     t.index ["start_date", "end_date"], name: "index_bookings_on_start_date_and_end_date"
     t.index ["status"], name: "index_bookings_on_status"
+    t.index ["tax_breakdown"], name: "index_bookings_on_tax_breakdown", using: :gin
     t.index ["venue_location_id"], name: "index_bookings_on_venue_location_id"
   end
 
@@ -508,15 +510,19 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.string "current_sign_in_ip"
     t.string "email"
     t.string "encrypted_password"
+    t.string "invite_token"
+    t.datetime "invited_at"
     t.datetime "last_sign_in_at"
     t.string "last_sign_in_ip"
     t.string "password_digest"
     t.datetime "password_reset_sent_at"
     t.string "password_reset_token"
+    t.jsonb "portal_permissions", default: {}
     t.integer "sign_in_count"
     t.datetime "updated_at", null: false
     t.index ["client_id"], name: "index_client_users_on_client_id"
     t.index ["contact_id"], name: "index_client_users_on_contact_id"
+    t.index ["invite_token"], name: "index_client_users_on_invite_token", unique: true
   end
 
   create_table "clients", force: :cascade do |t|
@@ -565,17 +571,23 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.integer "priority_level"
     t.boolean "requires_deposit"
     t.string "service_tier"
+    t.boolean "tax_exempt", default: false, null: false
+    t.string "tax_exempt_id"
+    t.string "tax_exempt_reason"
+    t.bigint "tax_rate_id"
     t.integer "total_rentals"
     t.string "twitter_handle"
     t.datetime "updated_at", null: false
     t.string "website"
     t.string "website_url"
     t.index ["archived"], name: "index_clients_on_archived"
+    t.index ["company_id", "tax_exempt"], name: "index_clients_on_company_id_and_tax_exempt"
     t.index ["company_id"], name: "index_clients_on_company_id"
     t.index ["deleted"], name: "index_clients_on_deleted"
     t.index ["email"], name: "index_clients_on_email"
     t.index ["instance_id", "archived"], name: "index_clients_on_instance_id_and_archived"
     t.index ["instance_id"], name: "index_clients_on_instance_id"
+    t.index ["tax_rate_id"], name: "index_clients_on_tax_rate_id"
   end
 
   create_table "collection_views", force: :cascade do |t|
@@ -719,6 +731,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.bigint "booking_id"
     t.bigint "company_id"
     t.text "content"
+    t.string "contract_number"
     t.integer "contract_type", default: 0, null: false
     t.datetime "created_at", null: false
     t.boolean "deleted", default: false
@@ -736,6 +749,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.string "version", default: "1.0"
     t.index ["booking_id"], name: "index_contracts_on_booking_id"
     t.index ["company_id"], name: "index_contracts_on_company_id"
+    t.index ["contract_number"], name: "index_contracts_on_contract_number", unique: true
     t.index ["contract_type"], name: "index_contracts_on_contract_type"
     t.index ["deleted"], name: "index_contracts_on_deleted"
     t.index ["effective_date"], name: "index_contracts_on_effective_date"
@@ -764,6 +778,58 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.index ["reported_by_id"], name: "index_damage_reports_on_reported_by_id"
     t.index ["resolved"], name: "index_damage_reports_on_resolved"
     t.index ["severity"], name: "index_damage_reports_on_severity"
+  end
+
+  create_table "delivery_notes", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.bigint "booking_id", null: false
+    t.bigint "company_id", null: false
+    t.datetime "created_at", null: false
+    t.boolean "deleted", default: false, null: false
+    t.string "delivered_by"
+    t.datetime "delivery_date"
+    t.string "delivery_note_number", null: false
+    t.date "issue_date", null: false
+    t.text "notes"
+    t.string "received_by"
+    t.text "signature"
+    t.integer "status", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.index ["booking_id"], name: "index_delivery_notes_on_booking_id"
+    t.index ["company_id"], name: "index_delivery_notes_on_company_id"
+    t.index ["deleted"], name: "index_delivery_notes_on_deleted"
+    t.index ["delivery_note_number"], name: "index_delivery_notes_on_delivery_note_number", unique: true
+    t.index ["status"], name: "index_delivery_notes_on_status"
+  end
+
+  create_table "document_number_sequences", force: :cascade do |t|
+    t.bigint "company_id", null: false
+    t.datetime "created_at", null: false
+    t.integer "current_number", default: 1, null: false
+    t.string "format_pattern", default: "{prefix}{number}"
+    t.string "prefix", default: ""
+    t.integer "sequence_type", null: false
+    t.datetime "updated_at", null: false
+    t.boolean "year_reset", default: false
+    t.index ["company_id", "sequence_type"], name: "index_doc_num_seq_on_company_and_type", unique: true
+    t.index ["company_id"], name: "index_document_number_sequences_on_company_id"
+  end
+
+  create_table "document_templates", force: :cascade do |t|
+    t.boolean "active", default: true
+    t.bigint "company_id", null: false
+    t.text "content", null: false
+    t.datetime "created_at", null: false
+    t.text "custom_css"
+    t.boolean "deleted", default: false
+    t.text "description"
+    t.string "name", null: false
+    t.integer "template_type", null: false
+    t.datetime "updated_at", null: false
+    t.jsonb "variables", default: {}
+    t.index ["active"], name: "index_document_templates_on_active"
+    t.index ["company_id", "template_type"], name: "index_document_templates_on_company_and_type", unique: true
+    t.index ["company_id"], name: "index_document_templates_on_company_id"
+    t.index ["template_type"], name: "index_document_templates_on_template_type"
   end
 
   create_table "email_campaigns", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
@@ -924,6 +990,36 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.index ["company_id"], name: "index_invitation_codes_on_company_id"
     t.index ["created_by_id"], name: "index_invitation_codes_on_created_by_id"
     t.index ["instance_id"], name: "index_invitation_codes_on_instance_id"
+  end
+
+  create_table "invoices", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "balance_cents", default: 0, null: false
+    t.string "balance_currency", default: "USD", null: false
+    t.bigint "booking_id", null: false
+    t.bigint "company_id", null: false
+    t.datetime "created_at", null: false
+    t.boolean "deleted", default: false, null: false
+    t.date "due_date"
+    t.string "invoice_number", null: false
+    t.date "issue_date", null: false
+    t.text "notes"
+    t.integer "paid_cents", default: 0, null: false
+    t.string "paid_currency", default: "USD", null: false
+    t.text "payment_instructions"
+    t.integer "status", default: 0, null: false
+    t.integer "subtotal_cents", default: 0, null: false
+    t.string "subtotal_currency", default: "USD", null: false
+    t.integer "tax_cents", default: 0, null: false
+    t.string "tax_currency", default: "USD", null: false
+    t.text "terms"
+    t.integer "total_cents", default: 0, null: false
+    t.string "total_currency", default: "USD", null: false
+    t.datetime "updated_at", null: false
+    t.index ["booking_id"], name: "index_invoices_on_booking_id"
+    t.index ["company_id"], name: "index_invoices_on_company_id"
+    t.index ["deleted"], name: "index_invoices_on_deleted"
+    t.index ["invoice_number"], name: "index_invoices_on_invoice_number", unique: true
+    t.index ["status"], name: "index_invoices_on_status"
   end
 
   create_table "kit_items", force: :cascade do |t|
@@ -1150,6 +1246,25 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.index ["user_id"], name: "index_notes_on_user_id"
   end
 
+  create_table "packing_lists", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.bigint "booking_id", null: false
+    t.bigint "company_id", null: false
+    t.datetime "created_at", null: false
+    t.boolean "deleted", default: false, null: false
+    t.date "issue_date", null: false
+    t.text "notes"
+    t.string "packed_by"
+    t.string "packing_list_number", null: false
+    t.integer "status", default: 0, null: false
+    t.datetime "updated_at", null: false
+    t.string "verified_by"
+    t.index ["booking_id"], name: "index_packing_lists_on_booking_id"
+    t.index ["company_id"], name: "index_packing_lists_on_company_id"
+    t.index ["deleted"], name: "index_packing_lists_on_deleted"
+    t.index ["packing_list_number"], name: "index_packing_lists_on_packing_list_number", unique: true
+    t.index ["status"], name: "index_packing_lists_on_status"
+  end
+
   create_table "payment_plans", force: :cascade do |t|
     t.boolean "active"
     t.bigint "booking_id", null: false
@@ -1244,6 +1359,36 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.index ["company_id"], name: "index_pricing_rules_on_company_id"
     t.index ["product_id"], name: "index_pricing_rules_on_product_id"
     t.index ["product_type_id"], name: "index_pricing_rules_on_product_type_id"
+  end
+
+  create_table "pricing_structures", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.boolean "active", default: true, null: false
+    t.bigint "company_id", null: false
+    t.datetime "created_at", null: false
+    t.datetime "deleted_at"
+    t.text "description"
+    t.string "name", null: false
+    t.datetime "updated_at", null: false
+    t.index ["company_id", "active"], name: "index_pricing_structures_on_company_id_and_active"
+    t.index ["company_id", "name"], name: "index_pricing_structures_on_company_id_and_name"
+    t.index ["company_id"], name: "index_pricing_structures_on_company_id"
+    t.index ["deleted_at"], name: "index_pricing_structures_on_deleted_at"
+  end
+
+  create_table "pricing_tiers", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.datetime "created_at", null: false
+    t.integer "duration_unit", default: 0, null: false
+    t.integer "max_duration"
+    t.integer "min_duration", null: false
+    t.integer "position", default: 0, null: false
+    t.decimal "price_multiplier", precision: 10, scale: 4
+    t.integer "price_per_unit_cents"
+    t.string "price_per_unit_currency", default: "USD"
+    t.uuid "pricing_structure_id", null: false
+    t.datetime "updated_at", null: false
+    t.index ["pricing_structure_id", "min_duration"], name: "index_pricing_tiers_on_pricing_structure_id_and_min_duration"
+    t.index ["pricing_structure_id", "position"], name: "index_pricing_tiers_on_pricing_structure_id_and_position"
+    t.index ["pricing_structure_id"], name: "index_pricing_tiers_on_pricing_structure_id"
   end
 
   create_table "product_accessories", force: :cascade do |t|
@@ -1475,6 +1620,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.datetime "end_date"
     t.boolean "featured", default: false
     t.boolean "has_variants", default: false, null: false
+    t.integer "hourly_price_cents"
+    t.string "hourly_price_currency", default: "USD"
     t.boolean "in_maintenance", default: false
     t.boolean "in_transit", default: false
     t.bigint "instance_id"
@@ -1494,9 +1641,12 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.decimal "mass", precision: 10, scale: 2
     t.integer "minimum_rental_days"
     t.string "model_number"
+    t.integer "monthly_price_cents"
+    t.string "monthly_price_currency", default: "USD"
     t.string "name", null: false
     t.boolean "out_of_service", default: false
     t.integer "popularity_score", default: 0
+    t.uuid "pricing_structure_id"
     t.bigint "product_type_id"
     t.date "purchase_date"
     t.integer "purchase_price_cents"
@@ -1515,6 +1665,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.integer "stock_on_hand", default: 0
     t.bigint "storage_location_id"
     t.string "tags", default: [], array: true
+    t.string "tax_exempt_reason"
+    t.bigint "tax_rate_id"
+    t.boolean "taxable", default: true, null: false
     t.boolean "tracks_inventory", default: false
     t.text "transit_notes"
     t.datetime "updated_at", null: false
@@ -1532,7 +1685,9 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.index ["company_id", "category", "active"], name: "idx_products_company_category_active", comment: "Product catalog filtering"
     t.index ["company_id", "item_type", "active"], name: "idx_products_company_item_type", comment: "Product type filtering"
     t.index ["company_id", "maintenance_status"], name: "idx_products_maintenance_status", where: "(maintenance_status IS NOT NULL)", comment: "Maintenance tracking queries"
+    t.index ["company_id", "pricing_structure_id"], name: "index_products_on_company_id_and_pricing_structure_id"
     t.index ["company_id", "stock_on_hand"], name: "idx_products_inventory_stock", where: "(tracks_inventory = true)", comment: "Inventory tracking queries"
+    t.index ["company_id", "taxable"], name: "index_products_on_company_id_and_taxable"
     t.index ["company_id"], name: "index_products_on_company_id"
     t.index ["custom_fields"], name: "index_products_on_custom_fields", using: :gin
     t.index ["deleted"], name: "index_products_on_deleted"
@@ -1545,11 +1700,13 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.index ["maintenance_status"], name: "index_products_on_maintenance_status"
     t.index ["model_number"], name: "index_products_on_model_number"
     t.index ["popularity_score"], name: "index_products_on_popularity_score"
+    t.index ["pricing_structure_id"], name: "index_products_on_pricing_structure_id"
     t.index ["product_type_id"], name: "index_products_on_product_type_id"
     t.index ["specifications"], name: "index_products_on_specifications", using: :gin
     t.index ["stock_on_hand"], name: "index_products_on_stock_on_hand"
     t.index ["storage_location_id"], name: "index_products_on_storage_location_id"
     t.index ["tags"], name: "index_products_on_tags", using: :gin
+    t.index ["tax_rate_id"], name: "index_products_on_tax_rate_id"
   end
 
   create_table "project_types", force: :cascade do |t|
@@ -1568,6 +1725,53 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.datetime "updated_at", null: false
     t.index ["company_id"], name: "index_project_types_on_company_id"
     t.index ["instance_id"], name: "index_project_types_on_instance_id"
+  end
+
+  create_table "quotes", force: :cascade do |t|
+    t.datetime "accepted_at"
+    t.bigint "booking_id", null: false
+    t.bigint "company_id", null: false
+    t.datetime "converted_to_booking_at"
+    t.datetime "created_at", null: false
+    t.text "decline_reason"
+    t.datetime "declined_at"
+    t.boolean "deleted", default: false
+    t.text "notes"
+    t.string "quote_number", null: false
+    t.integer "status", default: 0, null: false
+    t.integer "subtotal_cents", default: 0, null: false
+    t.string "subtotal_currency", default: "USD", null: false
+    t.integer "tax_cents", default: 0, null: false
+    t.string "tax_currency", default: "USD", null: false
+    t.text "terms"
+    t.integer "total_cents", default: 0, null: false
+    t.string "total_currency", default: "USD", null: false
+    t.datetime "updated_at", null: false
+    t.date "valid_until"
+    t.index ["booking_id"], name: "index_quotes_on_booking_id"
+    t.index ["company_id"], name: "index_quotes_on_company_id"
+    t.index ["quote_number"], name: "index_quotes_on_quote_number", unique: true
+    t.index ["status"], name: "index_quotes_on_status"
+  end
+
+  create_table "receipts", id: :uuid, default: -> { "gen_random_uuid()" }, force: :cascade do |t|
+    t.integer "amount_cents", default: 0, null: false
+    t.string "amount_currency", default: "USD", null: false
+    t.bigint "booking_id", null: false
+    t.bigint "company_id", null: false
+    t.datetime "created_at", null: false
+    t.boolean "deleted", default: false, null: false
+    t.date "issue_date", null: false
+    t.text "notes"
+    t.bigint "payment_id", null: false
+    t.string "payment_method"
+    t.string "receipt_number", null: false
+    t.datetime "updated_at", null: false
+    t.index ["booking_id"], name: "index_receipts_on_booking_id"
+    t.index ["company_id"], name: "index_receipts_on_company_id"
+    t.index ["deleted"], name: "index_receipts_on_deleted"
+    t.index ["payment_id"], name: "index_receipts_on_payment_id"
+    t.index ["receipt_number"], name: "index_receipts_on_receipt_number", unique: true
   end
 
   create_table "recurring_bookings", force: :cascade do |t|
@@ -1707,6 +1911,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
 
   create_table "tax_rates", force: :cascade do |t|
     t.boolean "active"
+    t.integer "application_method", default: 0, null: false
     t.boolean "applies_to_deposits"
     t.boolean "applies_to_shipping"
     t.integer "calculation_method"
@@ -1716,7 +1921,11 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.boolean "compound"
     t.string "country"
     t.datetime "created_at", null: false
+    t.text "description"
     t.date "end_date"
+    t.boolean "is_customer_default", default: false, null: false
+    t.boolean "is_default", default: false, null: false
+    t.boolean "is_product_default", default: false, null: false
     t.integer "maximum_amount_cents"
     t.integer "minimum_amount_cents"
     t.string "name"
@@ -1730,6 +1939,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
     t.integer "tax_type"
     t.datetime "updated_at", null: false
     t.string "zip_code_pattern"
+    t.index ["company_id", "active", "application_method"], name: "idx_on_company_id_active_application_method_b07d5433eb"
+    t.index ["company_id", "is_customer_default"], name: "index_tax_rates_on_company_id_and_is_customer_default"
+    t.index ["company_id", "is_default"], name: "index_tax_rates_on_company_id_and_is_default"
+    t.index ["company_id", "is_product_default"], name: "index_tax_rates_on_company_id_and_is_product_default"
     t.index ["company_id"], name: "index_tax_rates_on_company_id"
     t.index ["component_type"], name: "index_tax_rates_on_component_type"
     t.index ["parent_tax_rate_id"], name: "index_tax_rates_on_parent_tax_rate_id"
@@ -1946,6 +2159,7 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
   add_foreign_key "client_users", "contacts"
   add_foreign_key "clients", "companies"
   add_foreign_key "clients", "instances"
+  add_foreign_key "clients", "tax_rates"
   add_foreign_key "collection_views", "product_collections"
   add_foreign_key "collection_views", "users"
   add_foreign_key "comment_upvotes", "comments"
@@ -1964,6 +2178,10 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
   add_foreign_key "damage_reports", "companies"
   add_foreign_key "damage_reports", "products"
   add_foreign_key "damage_reports", "users", column: "reported_by_id"
+  add_foreign_key "delivery_notes", "bookings"
+  add_foreign_key "delivery_notes", "companies"
+  add_foreign_key "document_number_sequences", "companies"
+  add_foreign_key "document_templates", "companies"
   add_foreign_key "email_campaigns", "companies"
   add_foreign_key "email_queues", "companies"
   add_foreign_key "email_queues", "instances"
@@ -1979,6 +2197,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
   add_foreign_key "invitation_codes", "companies"
   add_foreign_key "invitation_codes", "instances"
   add_foreign_key "invitation_codes", "users", column: "created_by_id"
+  add_foreign_key "invoices", "bookings"
+  add_foreign_key "invoices", "companies"
   add_foreign_key "kit_items", "kits"
   add_foreign_key "kit_items", "products"
   add_foreign_key "kits", "companies"
@@ -2010,6 +2230,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
   add_foreign_key "manufacturers", "companies"
   add_foreign_key "manufacturers", "instances"
   add_foreign_key "notes", "users"
+  add_foreign_key "packing_lists", "bookings"
+  add_foreign_key "packing_lists", "companies"
   add_foreign_key "payment_plans", "bookings"
   add_foreign_key "payments", "bookings"
   add_foreign_key "payments", "instances"
@@ -2020,6 +2242,8 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
   add_foreign_key "pricing_rules", "companies"
   add_foreign_key "pricing_rules", "product_types"
   add_foreign_key "pricing_rules", "products"
+  add_foreign_key "pricing_structures", "companies"
+  add_foreign_key "pricing_tiers", "pricing_structures"
   add_foreign_key "product_accessories", "companies"
   add_foreign_key "product_accessories", "products"
   add_foreign_key "product_accessories", "products", column: "accessory_id"
@@ -2045,10 +2269,17 @@ ActiveRecord::Schema[8.1].define(version: 2026_02_28_183729) do
   add_foreign_key "products", "companies"
   add_foreign_key "products", "instances"
   add_foreign_key "products", "locations", column: "storage_location_id"
+  add_foreign_key "products", "pricing_structures"
   add_foreign_key "products", "product_types"
+  add_foreign_key "products", "tax_rates"
   add_foreign_key "products", "users", column: "maintenance_override_by_id"
   add_foreign_key "project_types", "companies"
   add_foreign_key "project_types", "instances"
+  add_foreign_key "quotes", "bookings"
+  add_foreign_key "quotes", "companies"
+  add_foreign_key "receipts", "bookings"
+  add_foreign_key "receipts", "companies"
+  add_foreign_key "receipts", "payments"
   add_foreign_key "recurring_bookings", "clients"
   add_foreign_key "recurring_bookings", "companies"
   add_foreign_key "recurring_bookings", "users", column: "created_by_id"

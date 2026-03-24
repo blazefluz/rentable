@@ -291,7 +291,14 @@ Rails.application.routes.draw do
           patch :reject
         end
       end
-      resources :staff_assignments
+      resources :staff_assignments do
+        member do
+          patch :confirm
+          patch :start
+          patch :complete
+          patch :cancel
+        end
+      end
 
       # Notes
       resources :notes do
@@ -346,9 +353,20 @@ Rails.application.routes.draw do
       resources :tax_rates do
         collection do
           get :for_location
+          get :defaults
         end
         member do
           post :calculate
+          post :set_product_default
+          post :set_customer_default
+        end
+      end
+
+      # Pricing Structures
+      resources :pricing_structures do
+        member do
+          post :clone
+          post :apply_to_products
         end
       end
 
@@ -364,6 +382,18 @@ Rails.application.routes.draw do
       get 'ar_reports/summary', to: 'ar_reports#summary'
       get 'ar_reports/by_client', to: 'ar_reports#by_client'
       get 'ar_reports/overdue_list', to: 'ar_reports#overdue_list'
+
+      # Document Number Sequences
+      resources :document_number_sequences, only: [:index, :show, :update] do
+        member do
+          post :reset
+          get :preview
+        end
+      end
+
+      # Document Templates
+      resources :document_templates
+
 
       # Email Marketing
       resources :email_campaigns do
@@ -427,6 +457,35 @@ Rails.application.routes.draw do
       get 'catalog/popular', to: 'catalog#popular'
       get 'catalog/search', to: 'catalog#search'
       get 'catalog/recommendations/:product_id', to: 'catalog#recommendations', as: :catalog_recommendations
+
+      namespace :portal do
+        post   'auth/login',                  to: 'auth#login'
+        post   'auth/request_password_reset', to: 'auth#request_password_reset'
+        post   'auth/reset_password',         to: 'auth#reset_password'
+        post   'auth/confirm',                to: 'auth#confirm'
+        get    'auth/me',                     to: 'auth#me'
+
+        resources :bookings, only: [:index, :show, :create] do
+          member do
+            post :cancel
+          end
+        end
+
+        resources :quotes, only: [:index, :show] do
+          member do
+            post :accept
+            post :decline
+          end
+        end
+
+        resources :invoices, only: [:index, :show] do
+          member do
+            get :download
+          end
+        end
+
+        resource :profile, only: [:show, :update]
+      end
     end
   end
 

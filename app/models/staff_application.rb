@@ -20,6 +20,22 @@ class StaffApplication < ApplicationRecord
 
   after_initialize :set_defaults
 
+  def approve!(reviewer:)
+    update!(status: :approved, reviewed_at: Time.current, reviewer: reviewer)
+  end
+
+  def reject!(reviewer:, reason: nil)
+    update!(status: :rejected, reviewed_at: Time.current, reviewer: reviewer, notes: reason || notes)
+  end
+
+  def withdraw!
+    update!(status: :withdrawn)
+  end
+
+  def soft_delete!
+    update(deleted: true)
+  end
+
   private
 
   def set_defaults

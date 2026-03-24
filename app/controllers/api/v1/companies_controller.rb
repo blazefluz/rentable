@@ -95,7 +95,7 @@ class Api::V1::CompaniesController < ApplicationController
   # GET /api/v1/companies/settings
   def settings
     render json: {
-      settings: @company.settings,
+      settings: format_settings(@company.settings),
       branding: @company.branding,
       subscription: {
         tier: @company.subscription_tier,
@@ -172,8 +172,10 @@ class Api::V1::CompaniesController < ApplicationController
     params.permit(
       :logo,
       :primary_color,
-      :secondary_color
-    )
+      :secondary_color,
+      :primaryColor,
+      :secondaryColor
+    ).transform_keys(&:underscore)
   end
 
   def company_response(company)
@@ -246,5 +248,99 @@ class Api::V1::CompaniesController < ApplicationController
     end
 
     suggestions.take(3)
+  end
+
+  def format_settings(settings)
+    {
+      payment: {
+        # Security Deposit
+        require_security_deposit: settings.dig('payment', 'require_security_deposit') || false,
+        security_deposit_type: settings.dig('payment', 'security_deposit_type') || 'percentage',
+        security_deposit_fixed_cents: settings.dig('payment', 'security_deposit_fixed_cents') || 0,
+        security_deposit_percentage: settings.dig('payment', 'security_deposit_percentage') || 20.0,
+        security_deposit_per_item_cents: settings.dig('payment', 'security_deposit_per_item_cents') || 0,
+
+        # Payment Terms & Timing
+        payment_terms_days: settings.dig('payment', 'payment_terms_days') || 0,
+        payment_due_timing: settings.dig('payment', 'payment_due_timing') || 'upfront',
+        allow_partial_payment: settings.dig('payment', 'allow_partial_payment') || false,
+
+        # Existing
+        auto_payment_enabled: settings.dig('payment', 'auto_payment_enabled') || false,
+        payment_methods: settings.dig('payment', 'payment_methods') || ['credit_card', 'bank_transfer']
+      },
+
+      fees: {
+        # Late Fees
+        late_fee_daily_rate_cents: settings.dig('fees', 'late_fee_daily_rate_cents') || 0,
+        late_fee_grace_period_hours: settings.dig('fees', 'late_fee_grace_period_hours') || 24,
+        late_fee_calculation_method: settings.dig('fees', 'late_fee_calculation_method') || 'flat',
+
+        # Damage & Cleaning
+        damage_fee_type: settings.dig('fees', 'damage_fee_type') || 'percentage',
+        damage_fee_fixed_cents: settings.dig('fees', 'damage_fee_fixed_cents') || 0,
+        damage_fee_percentage: settings.dig('fees', 'damage_fee_percentage') || 100.0,
+        cleaning_fee_cents: settings.dig('fees', 'cleaning_fee_cents') || 0,
+
+        # Restocking
+        restocking_fee_percentage: settings.dig('fees', 'restocking_fee_percentage') || 0.0
+      },
+
+      booking: {
+        # Duration Constraints
+        minimum_booking_hours: settings.dig('booking', 'minimum_booking_hours') || 24,
+        maximum_booking_days: settings.dig('booking', 'maximum_booking_days') || 365,
+
+        # Lead Time & Buffer
+        booking_lead_time_hours: settings.dig('booking', 'booking_lead_time_hours') || 24,
+        buffer_time_hours: settings.dig('booking', 'buffer_time_hours') || 2,
+        allow_same_day_booking: settings.dig('booking', 'allow_same_day_booking').nil? ? false : settings.dig('booking', 'allow_same_day_booking'),
+
+        # Extensions & Modifications
+        allow_extensions: settings.dig('booking', 'allow_extensions').nil? ? true : settings.dig('booking', 'allow_extensions'),
+        allow_modifications: settings.dig('booking', 'allow_modifications').nil? ? true : settings.dig('booking', 'allow_modifications'),
+
+        # Existing
+        require_approval: settings.dig('booking', 'require_approval').nil? ? true : settings.dig('booking', 'require_approval'),
+        auto_confirm: settings.dig('booking', 'auto_confirm').nil? ? false : settings.dig('booking', 'auto_confirm')
+      },
+
+      cancellation: {
+        # Basic Policy
+        allow_cancellation: settings.dig('cancellation', 'allow_cancellation').nil? ? true : settings.dig('cancellation', 'allow_cancellation'),
+        cancellation_window_hours: settings.dig('cancellation', 'cancellation_window_hours') || 24,
+        cancellation_fee_percentage: settings.dig('cancellation', 'cancellation_fee_percentage') || 10.0,
+
+        # Tiered Policy
+        use_tiered_policy: settings.dig('cancellation', 'use_tiered_policy').nil? ? false : settings.dig('cancellation', 'use_tiered_policy'),
+        tiered_policy: settings.dig('cancellation', 'tiered_policy') || [
+          { hours_before_start: 168, fee_percentage: 0 },    # 7 days: 0%
+          { hours_before_start: 72, fee_percentage: 25 },    # 3 days: 25%
+          { hours_before_start: 24, fee_percentage: 50 },    # 1 day: 50%
+          { hours_before_start: 0, fee_percentage: 100 }     # Same day: 100%
+        ],
+
+        full_refund_if_cancelled_by_hours: settings.dig('cancellation', 'full_refund_if_cancelled_by_hours') || 48
+      },
+
+      maintenance: {
+        default_maintenance_interval_days: settings.dig('maintenance', 'default_maintenance_interval_days') || 90,
+        require_maintenance_notes: settings.dig('maintenance', 'require_maintenance_notes') || true,
+        maintenance_buffer_hours: settings.dig('maintenance', 'maintenance_buffer_hours') || 24
+      },
+
+      inventory: {
+        reserve_inventory_percentage: settings.dig('inventory', 'reserve_inventory_percentage') || 0,
+        auto_release_reserved_hours: settings.dig('inventory', 'auto_release_reserved_hours') || 24,
+        overbooking_tolerance_percentage: settings.dig('inventory', 'overbooking_tolerance_percentage') || 0
+      },
+
+      notifications: {
+        booking_confirmation: settings.dig('notifications', 'booking_confirmation').nil? ? true : settings.dig('notifications', 'booking_confirmation'),
+        booking_reminder: settings.dig('notifications', 'booking_reminder').nil? ? true : settings.dig('notifications', 'booking_reminder'),
+        payment_received: settings.dig('notifications', 'payment_received').nil? ? true : settings.dig('notifications', 'payment_received'),
+        overdue_payment: settings.dig('notifications', 'overdue_payment').nil? ? true : settings.dig('notifications', 'overdue_payment')
+      }
+    }
   end
 end

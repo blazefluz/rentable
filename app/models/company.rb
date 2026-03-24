@@ -13,6 +13,10 @@ class Company < ApplicationRecord
   has_many :pricing_rules, dependent: :destroy
   has_many :tax_rates, dependent: :destroy
   has_many :contracts, dependent: :destroy
+  has_many :invoices, dependent: :destroy
+  has_many :receipts, dependent: :destroy
+  has_many :packing_lists, dependent: :destroy
+  has_many :delivery_notes, dependent: :destroy
   has_many :product_bundles, dependent: :destroy
   has_many :product_collections, dependent: :destroy
   has_many :recurring_bookings, dependent: :destroy
@@ -267,7 +271,7 @@ class Company < ApplicationRecord
   end
 
   def update_settings!(new_settings)
-    self.settings = settings.merge(new_settings.stringify_keys)
+    self.settings = settings.deep_merge(new_settings.deep_stringify_keys)
     save!
   end
 

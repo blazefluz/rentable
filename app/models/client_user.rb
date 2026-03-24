@@ -77,6 +77,40 @@ class ClientUser < ApplicationRecord
     contact&.full_name || email
   end
 
+  def generate_jwt
+    payload = {
+      client_user_id: id,
+      client_id: client_id,
+      company_id: client.company_id,
+      email: email,
+      type: 'client_user',
+      exp: 30.days.from_now.to_i
+    }
+    JWT.encode(payload, Rails.application.secret_key_base)
+  end
+
+  def self.from_jwt(token)
+    decoded = JWT.decode(token, Rails.application.secret_key_base).first
+    return nil unless decoded['type'] == 'client_user'
+    find_by(id: decoded['client_user_id'])
+  rescue JWT::DecodeError
+    nil
+  end
+
+  def active?
+    active == true
+  end
+
+  def generate_password_reset_token!
+    self.password_reset_token = SecureRandom.urlsafe_base64
+    self.password_reset_sent_at = Time.current
+    save!
+  end
+
+  def password_reset_valid?
+    password_reset_token.present? && !password_reset_expired?
+  end
+
   private
 
   def generate_confirmation_token

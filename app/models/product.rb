@@ -40,11 +40,15 @@ class Product < ApplicationRecord
   belongs_to :product_type, optional: true
   belongs_to :storage_location, class_name: "Location", optional: true
   belongs_to :maintenance_override_by, class_name: 'User', optional: true
+  belongs_to :tax_rate, optional: true
+  belongs_to :pricing_structure, optional: true
 
   # Monetize
   monetize :daily_price_cents, as: :daily_price, with_model_currency: :daily_price_currency
   monetize :weekly_price_cents, as: :weekly_price, with_model_currency: :weekly_price_currency
   monetize :weekend_price_cents, as: :weekend_price, with_model_currency: :weekend_price_currency, allow_nil: true
+  monetize :hourly_price_cents, as: :hourly_price, with_model_currency: :hourly_price_currency, allow_nil: true
+  monetize :monthly_price_cents, as: :monthly_price, with_model_currency: :monthly_price_currency, allow_nil: true
   monetize :value_cents, as: :value, currency: :daily_price_currency
   monetize :purchase_price_cents, as: :purchase_price, with_model_currency: :purchase_price_currency, allow_nil: true
   monetize :current_value_cents, as: :current_value, with_model_currency: :current_value_currency, allow_nil: true
@@ -153,6 +157,8 @@ class Product < ApplicationRecord
   scope :in_stock, -> { where('stock_on_hand > 0', item_type: :sale) }
   scope :with_variants, -> { where(has_variants: true) }
   scope :without_variants, -> { where(has_variants: false) }
+  scope :taxable, -> { where(taxable: true) }
+  scope :tax_exempt, -> { where(taxable: false) }
 
   # Product Variant Methods
   def enable_variants!
@@ -359,29 +365,6 @@ class Product < ApplicationRecord
     save
   end
 
-  # Calculate rental price for a given date range
-  def calculate_rental_price(start_date, end_date, quantity = 1)
-    rental_days = (end_date.to_date - start_date.to_date).to_i + 1
-
-    # Check minimum rental days
-    return nil if minimum_rental_days.present? && rental_days < minimum_rental_days
-
-    # Get applicable pricing rules
-    applicable_rules = pricing_rules.active.by_priority
-
-    base_price = calculate_base_price(rental_days, start_date, end_date)
-
-    # Apply pricing rules in priority order
-    applicable_rules.each do |rule|
-      if rule.applies_to?(start_date, end_date, rental_days)
-        base_price = rule.calculate_price(base_price, rental_days)
-        break if rule.price_override_cents.present? # Stop if override price
-      end
-    end
-
-    (base_price * quantity).round(2)
-  end
-
   # Stock management methods for sale items
   def decrement_stock!(quantity_sold)
     return unless item_type_sale? && tracks_inventory?
@@ -430,24 +413,50 @@ class Product < ApplicationRecord
     end
   end
 
+  # Calculate price using pricing structure tiers if available
+  def calculate_price_with_tiers(rental_days, currency: nil)
+    return nil unless pricing_structure.present?
+
+    tier_price = pricing_structure.calculate_price(
+      daily_price_cents,
+      rental_days,
+      currency: currency || daily_price_currency
+    )
+
+    tier_price&.cents
+  end
+
   private
 
   def calculate_base_price(rental_days, start_date, end_date)
-    # Weekly pricing if available and rental is 7+ days
+    # PRIORITY 1: Pricing structure tiers (if configured)
+    if pricing_structure.present?
+      tier_price = calculate_price_with_tiers(rental_days)
+      return tier_price if tier_price.present?
+    end
+
+    # PRIORITY 2: Monthly pricing if available and rental is 30+ days
+    if monthly_price_cents.present? && rental_days >= 30
+      months = rental_days / 30
+      remaining_days = rental_days % 30
+      return (months * monthly_price_cents) + (remaining_days * daily_price_cents)
+    end
+
+    # PRIORITY 3: Weekly pricing if available and rental is 7+ days
     if weekly_price_cents.present? && rental_days >= 7
       weeks = rental_days / 7
       remaining_days = rental_days % 7
       return (weeks * weekly_price_cents) + (remaining_days * daily_price_cents)
     end
 
-    # Weekend pricing if applicable
+    # PRIORITY 4: Weekend pricing if applicable
     if weekend_price_cents.present?
       weekend_days = count_weekend_days(start_date, end_date)
       weekday_days = rental_days - weekend_days
       return (weekend_days * weekend_price_cents) + (weekday_days * daily_price_cents)
     end
 
-    # Default daily pricing
+    # PRIORITY 5: Default daily pricing
     rental_days * daily_price_cents
   end
 
@@ -478,6 +487,29 @@ class Product < ApplicationRecord
   end
 
   public
+
+  # Calculate rental price for a given date range
+  def calculate_rental_price(start_date, end_date, quantity = 1)
+    rental_days = (end_date.to_date - start_date.to_date).to_i + 1
+
+    # Check minimum rental days
+    return nil if minimum_rental_days.present? && rental_days < minimum_rental_days
+
+    # Get applicable pricing rules
+    applicable_rules = pricing_rules.active.by_priority
+
+    base_price = calculate_base_price(rental_days, start_date, end_date)
+
+    # Apply pricing rules in priority order
+    applicable_rules.each do |rule|
+      if rule.applies_to?(start_date, end_date, rental_days)
+        base_price = rule.calculate_price(base_price, rental_days)
+        break if rule.price_override_cents.present? # Stop if override price
+      end
+    end
+
+    (base_price * quantity).round(2)
+  end
 
   # Workflow state management methods
   def mark_as_rented
@@ -676,5 +708,36 @@ class Product < ApplicationRecord
     end
 
     discounts
+  end
+
+  # Tax-related methods
+
+  # Get effective tax rate (product's tax rate or default)
+  def effective_tax_rate
+    return nil unless taxable?
+    tax_rate || TaxRate.default_product_rate
+  end
+
+  # Calculate tax for given amount
+  def calculate_tax(amount_cents, currency = 'USD')
+    return 0 unless taxable?
+    return 0 unless effective_tax_rate
+
+    effective_tax_rate.calculate_total_with_components(amount_cents, currency)
+  end
+
+  # Mark as tax exempt
+  def mark_tax_exempt!(reason: nil)
+    update!(taxable: false, tax_exempt_reason: reason)
+  end
+
+  # Mark as taxable
+  def mark_taxable!
+    update!(taxable: true, tax_exempt_reason: nil)
+  end
+
+  # Check if tax exempt
+  def tax_exempt?
+    !taxable?
   end
 end

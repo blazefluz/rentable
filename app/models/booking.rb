@@ -19,7 +19,13 @@ class Booking < ApplicationRecord
   has_many :booking_comments, dependent: :destroy
   has_many :damage_reports, dependent: :destroy
   has_many :contracts, dependent: :destroy
+  has_many :invoices, dependent: :destroy
+  has_many :receipts, dependent: :destroy
+  has_many :packing_lists, dependent: :destroy
+  has_many :delivery_notes, dependent: :destroy
   has_one :payment_plan, dependent: :destroy
+  has_many :staff_roles, dependent: :destroy
+  has_many :staff_assignments, dependent: :destroy
   has_many_attached :attachments
 
   belongs_to :client, optional: true
@@ -640,17 +646,45 @@ class Booking < ApplicationRecord
       return
     end
 
-    # Calculate tax based on line items
-    # First, calculate tax per line item
-    booking_line_items.each do |item|
-      item.calculate_tax
-    end
+    # Use TaxCalculationService for comprehensive tax calculation
+    result = TaxCalculationService.new(self).calculate
 
-    # Sum up all line item taxes
-    self.tax_total_cents = booking_line_items.sum do |item|
-      item.tax_amount_cents.to_i
+    if result.success?
+      # Store total tax
+      self.tax_total_cents = result.total_tax_cents
+      self.tax_total_currency = currency
+
+      # Store tax breakdown in metadata for reporting
+      self.tax_breakdown = {
+        product_taxes: result.product_taxes,
+        customer_tax: result.customer_tax,
+        application_method: result.application_method,
+        tax_exempt: result.tax_exempt,
+        calculated_at: Time.current.iso8601
+      }
+
+      # Update individual line items with their tax amounts
+      result.product_taxes[:breakdown].each do |line_tax|
+        line_item = booking_line_items.find_by(id: line_tax[:line_item_id])
+        if line_item
+          line_item.update_columns(
+            tax_amount_cents: line_tax[:tax_amount_cents],
+            tax_rate_name: line_tax[:tax_rate_name]
+          )
+        end
+      end
+    else
+      # Fallback: calculate tax per line item (old method)
+      booking_line_items.each do |item|
+        item.calculate_tax
+      end
+
+      # Sum up all line item taxes
+      self.tax_total_cents = booking_line_items.sum do |item|
+        item.tax_amount_cents.to_i
+      end
+      self.tax_total_currency = currency
     end
-    self.tax_total_currency = currency
   end
 
   # Get applicable tax rates for this booking's location
@@ -814,7 +848,11 @@ class Booking < ApplicationRecord
   end
 
   def generate_reference_number
-    self.reference_number ||= "BK#{Time.current.strftime('%Y%m%d')}#{SecureRandom.hex(4).upcase}"
+    return if reference_number.present?
+
+    # Use custom booking sequence (not in document_number_sequences table)
+    # Since bookings aren't traditional "documents", maintain backwards compatibility
+    self.reference_number = "BK#{Time.current.strftime('%Y%m%d')}#{SecureRandom.hex(4).upcase}"
   end
 
   def generate_quote_number

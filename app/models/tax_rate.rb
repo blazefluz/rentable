@@ -9,6 +9,10 @@ class TaxRate < ApplicationRecord
   belongs_to :parent_tax_rate, class_name: 'TaxRate', optional: true
   has_many :component_tax_rates, class_name: 'TaxRate', foreign_key: :parent_tax_rate_id, dependent: :nullify
 
+  # Product and Client associations
+  has_many :products, dependent: :nullify
+  has_many :clients, dependent: :nullify
+
   # Enums
   enum :tax_type, {
     sales_tax: 0,      # US state/local sales tax
@@ -35,8 +39,14 @@ class TaxRate < ApplicationRecord
     federal_tax: 5     # Federal tax
   }, prefix: true
 
-  # Monetize
-  monetize :rate_cents, allow_nil: true, with_model_currency: :rate_currency
+  enum :application_method, {
+    add_to: 0,         # Add tax to order total (calculated on subtotal)
+    compound: 1,       # Compound with other taxes (tax on tax)
+    replace: 2         # Replace product taxes
+  }, prefix: true
+
+  # Monetize (for flat fee rates)
+  monetize :rate_cents, allow_nil: true, with_model_currency: :rate_currency, as: :rate_amount
 
   # Validations
   validates :name, presence: true
@@ -57,6 +67,9 @@ class TaxRate < ApplicationRecord
   scope :composite_rates, -> { where(component_type: :composite) }
   scope :component_rates, -> { where.not(component_type: :composite) }
   scope :top_level, -> { where(parent_tax_rate_id: nil) }
+  scope :default_product_rates, -> { where(is_product_default: true) }
+  scope :default_customer_rates, -> { where(is_customer_default: true) }
+  scope :defaults, -> { where(is_product_default: true).or(where(is_customer_default: true)) }
 
   # Class methods
   def self.for_location(country:, state: nil, city: nil, zip: nil)
@@ -181,6 +194,34 @@ class TaxRate < ApplicationRecord
           }
         ]
       }
+    end
+  end
+
+  # Class method to get default product tax rate
+  def self.default_product_rate
+    default_product_rates.active.current.first
+  end
+
+  # Class method to get default customer tax rate
+  def self.default_customer_rate
+    default_customer_rates.active.current.first
+  end
+
+  # Set as default product tax rate
+  def set_as_product_default!
+    transaction do
+      # Remove default from other rates
+      self.class.where(company_id: company_id, is_product_default: true).update_all(is_product_default: false)
+      update!(is_product_default: true, is_default: true)
+    end
+  end
+
+  # Set as default customer tax rate
+  def set_as_customer_default!
+    transaction do
+      # Remove default from other rates
+      self.class.where(company_id: company_id, is_customer_default: true).update_all(is_customer_default: false)
+      update!(is_customer_default: true, is_default: true)
     end
   end
 

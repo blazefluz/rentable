@@ -1,8 +1,9 @@
 class StaffRole < ApplicationRecord
-  # Tenant scoping
-  default_scope { where(company_id: ActsAsTenant.current_tenant&.id) if ActsAsTenant.current_tenant.present? }
+  include ActsAsTenant
 
+  belongs_to :company
   belongs_to :booking
+  belongs_to :instance, optional: true
   has_many :staff_applications, dependent: :destroy
   has_many :staff_assignments, dependent: :destroy
   has_many :assigned_users, through: :staff_assignments, source: :user
@@ -22,6 +23,7 @@ class StaffRole < ApplicationRecord
 
   after_initialize :set_defaults
   before_save :update_status
+  after_save :update_filled_count_on_soft_delete, if: :saved_change_to_deleted?
 
   def vacancy_count
     required_count - filled_count
@@ -29,6 +31,10 @@ class StaffRole < ApplicationRecord
 
   def has_vacancies?
     filled_count < required_count
+  end
+
+  def soft_delete!
+    update(deleted: true)
   end
 
   private
@@ -48,5 +54,10 @@ class StaffRole < ApplicationRecord
     else
       self.status = :vacant
     end
+  end
+
+  def update_filled_count_on_soft_delete
+    # When role is soft-deleted, sync filled_count from active assignments
+    update_column(:filled_count, staff_assignments.active.count)
   end
 end

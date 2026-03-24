@@ -1,12 +1,33 @@
 FactoryBot.define do
   factory :staff_application do
-    staff_role { nil }
-    user { nil }
-    status { 1 }
-    notes { "MyText" }
-    applied_at { "2026-02-25 18:19:03" }
-    reviewed_at { "2026-02-25 18:19:03" }
+    association :staff_role
+    association :user
+    status { :pending }
+    notes { "I am interested in this role." }
+    applied_at { Time.current }
+    reviewed_at { nil }
     reviewer { nil }
     deleted { false }
+
+    trait :approved do
+      status { :approved }
+      reviewed_at { Time.current }
+      association :reviewer, factory: :user
+    end
+
+    trait :rejected do
+      status { :rejected }
+      reviewed_at { Time.current }
+      association :reviewer, factory: :user
+      notes { "Does not meet requirements." }
+    end
+
+    trait :withdrawn do
+      status { :withdrawn }
+    end
+
+    trait :under_review do
+      status { :under_review }
+    end
   end
 end
