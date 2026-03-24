@@ -1,5 +1,6 @@
 class StaffRole < ApplicationRecord
   include ActsAsTenant
+  acts_as_tenant(:company)
 
   belongs_to :company
   belongs_to :booking

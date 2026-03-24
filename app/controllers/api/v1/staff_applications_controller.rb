@@ -2,7 +2,10 @@ class Api::V1::StaffApplicationsController < ApplicationController
   before_action :set_staff_application, only: [:show, :update, :destroy, :approve, :reject]
 
   def index
-    @applications = StaffApplication.active.includes(:staff_role, :user, :reviewer)
+    @applications = StaffApplication.active
+                                    .joins(:staff_role)
+                                    .where(staff_roles: { company_id: ActsAsTenant.current_tenant.id })
+                                    .includes(:staff_role, :user, :reviewer)
 
     @applications = @applications.where(staff_role_id: params[:staff_role_id]) if params[:staff_role_id].present?
     @applications = @applications.where(user_id: params[:user_id]) if params[:user_id].present?
@@ -56,7 +59,10 @@ class Api::V1::StaffApplicationsController < ApplicationController
   private
 
   def set_staff_application
-    @application = StaffApplication.active.find(params[:id])
+    @application = StaffApplication.active
+                                   .joins(:staff_role)
+                                   .where(staff_roles: { company_id: ActsAsTenant.current_tenant.id })
+                                   .find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render json: { error: 'Staff application not found' }, status: :not_found
   end

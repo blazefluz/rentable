@@ -11,6 +11,9 @@ class Api::V1::Portal::AuthController < Api::V1::Portal::ApplicationController
                             .first
 
     if client_user&.authenticate(params[:password])
+      unless client_user.confirmed?
+        return render json: { error: 'Please confirm your email before logging in' }, status: :forbidden
+      end
       unless client_user.active?
         return render json: { error: 'Account is inactive' }, status: :forbidden
       end

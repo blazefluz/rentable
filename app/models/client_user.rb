@@ -6,7 +6,7 @@ class ClientUser < ApplicationRecord
   has_secure_password validations: false
 
   # Validations
-  validates :email, presence: true, uniqueness: true
+  validates :email, presence: true, uniqueness: { scope: :client_id, case_sensitive: false }
   validates :email, format: { with: URI::MailTo::EMAIL_REGEXP }
   validates :password, length: { minimum: 8 }, if: -> { password.present? }
 

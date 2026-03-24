@@ -2,7 +2,10 @@ class Api::V1::StaffAssignmentsController < ApplicationController
   before_action :set_staff_assignment, only: [:show, :update, :destroy, :confirm, :start, :complete, :cancel]
 
   def index
-    @assignments = StaffAssignment.active.includes(:staff_role, :user, :booking)
+    @assignments = StaffAssignment.active
+                                  .joins(:staff_role)
+                                  .where(staff_roles: { company_id: ActsAsTenant.current_tenant.id })
+                                  .includes(:staff_role, :user, :booking)
 
     @assignments = @assignments.where(booking_id: params[:booking_id]) if params[:booking_id].present?
     @assignments = @assignments.where(user_id: params[:user_id]) if params[:user_id].present?
@@ -70,7 +73,10 @@ class Api::V1::StaffAssignmentsController < ApplicationController
   private
 
   def set_staff_assignment
-    @assignment = StaffAssignment.active.find(params[:id])
+    @assignment = StaffAssignment.active
+                                 .joins(:staff_role)
+                                 .where(staff_roles: { company_id: ActsAsTenant.current_tenant.id })
+                                 .find(params[:id])
   rescue ActiveRecord::RecordNotFound
     render json: { error: 'Staff assignment not found' }, status: :not_found
   end
