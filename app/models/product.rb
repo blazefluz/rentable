@@ -106,10 +106,10 @@ class Product < ApplicationRecord
   validates :name, presence: true
   validates :daily_price_cents, numericality: { greater_than_or_equal_to: 0 }
   validates :quantity, numericality: { greater_than: 0, only_integer: true }
-  validates :barcode, uniqueness: { scope: :company_id }, allow_blank: true
-  validates :asset_tag, uniqueness: { scope: :company_id }, allow_blank: true
   SUPPORTED_CURRENCIES = Money::Currency.all.map(&:iso_code).map(&:upcase).freeze
 
+  validates :barcode,    uniqueness: { scope: :company_id }, allow_blank: true
+  validates :asset_tag,  uniqueness: { scope: :company_id }, allow_blank: true
   validates :daily_price_currency,   inclusion: { in: SUPPORTED_CURRENCIES }
   validates :weekly_price_currency,  inclusion: { in: SUPPORTED_CURRENCIES }
   validates :monthly_price_currency, inclusion: { in: SUPPORTED_CURRENCIES }, allow_blank: true

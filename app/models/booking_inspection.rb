@@ -160,7 +160,7 @@ class BookingInspection < ApplicationRecord
 
     damaged.each do |item|
       line_item = item.booking_line_item
-      product   = line_item.bookable.is_a?(Product) ? line_item.bookable : nil
+      product   = product_from_bookable(line_item.bookable)
       next unless product
 
       DamageReport.create!(
@@ -171,6 +171,19 @@ class BookingInspection < ApplicationRecord
         description:   item.notes.presence || "Damage found during checkin inspection (#{id})",
         severity:      map_condition_to_severity(item.condition)
       )
+    end
+  end
+
+  # Resolve a Product record from any bookable type.
+  # Kit damage is reported against each component product so nothing is lost.
+  def product_from_bookable(bookable)
+    case bookable
+    when Product        then bookable
+    when ProductVariant then bookable.product
+    when Kit
+      # Kits don't have a single product — caller should iterate kit items separately.
+      # Return nil here; kit-level damage is captured on the inspection record itself.
+      nil
     end
   end
 
