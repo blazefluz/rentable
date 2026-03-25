@@ -1,0 +1,22 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <p>Hi <%= @customer_name %>,</p>
+
+    <p>Your invoice is <strong>overdue</strong>. It was due on <%= @due_date %> and is now <%= @days_overdue %> day(s) past due.</p>
+
+    <table>
+      <tr><td><strong>Invoice Number:</strong></td><td><%= @invoice_number %></td></tr>
+      <tr><td><strong>Booking Reference:</strong></td><td><%= @booking.reference_number %></td></tr>
+      <tr><td><strong>Due Date:</strong></td><td><%= @due_date %></td></tr>
+      <tr><td><strong>Days Overdue:</strong></td><td><%= @days_overdue %> day(s)</td></tr>
+      <tr><td><strong>Balance Due:</strong></td><td><%= @balance_due %></td></tr>
+    </table>
+
+    <p>Please arrange payment at your earliest convenience to avoid further action.</p>
+
+    <p>If you have already made payment or believe this is an error, please contact us immediately.</p>
+
+    <p>Thanks,<br>The RentBooq Team</p>
+  </body>
+</html>

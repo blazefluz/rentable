@@ -1,0 +1,35 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <p>Hi <%= @customer_name %>,</p>
+
+    <p>Thank you for returning your rental equipment for booking <strong><%= @reference_number %></strong>.</p>
+
+    <p>During the checkin inspection, our team noted damage on the following items:</p>
+
+    <table border="1" cellpadding="6" cellspacing="0">
+      <thead>
+        <tr>
+          <th>Item</th>
+          <th>Condition</th>
+          <th>Notes</th>
+        </tr>
+      </thead>
+      <tbody>
+        <% @damaged_items.each do |item| %>
+          <tr>
+            <td><%= item.booking_line_item.bookable&.name %></td>
+            <td><%= item.condition&.humanize %></td>
+            <td><%= item.notes.presence || "—" %></td>
+          </tr>
+        <% end %>
+      </tbody>
+    </table>
+
+    <p>Our team will assess the damage and may apply charges against your security deposit. You will receive a separate communication with any cost details.</p>
+
+    <p>If you believe this is an error or would like to dispute any of the above, please reply to this email with your reference number <strong><%= @reference_number %></strong> within 48 hours.</p>
+
+    <p>Thanks,<br>The RentBooq Team</p>
+  </body>
+</html>

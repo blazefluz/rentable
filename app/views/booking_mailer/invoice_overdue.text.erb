@@ -1,0 +1,18 @@
+Hi <%= @customer_name %>,
+
+OVERDUE INVOICE NOTICE
+
+Your invoice is overdue. It was due on <%= @due_date %> and is now <%= @days_overdue %> day(s) past due.
+
+Invoice Number:   <%= @invoice_number %>
+Booking Reference: <%= @booking.reference_number %>
+Due Date:         <%= @due_date %>
+Days Overdue:     <%= @days_overdue %> day(s)
+Balance Due:      <%= @balance_due %>
+
+Please arrange payment at your earliest convenience to avoid further action.
+
+If you have already made payment or believe this is an error, please contact us immediately.
+
+Thanks,
+The RentBooq Team

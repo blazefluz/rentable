@@ -1,0 +1,20 @@
+Hi <%= @customer_name %>,
+
+OVERDUE NOTICE: Your rental equipment was due back at <%= @end_date %> and is now <%= @hours_overdue %> hour(s) past the return time.
+
+Booking Reference: <%= @reference_number %>
+Was Due Back: <%= @end_date %>
+Hours Overdue: <%= @hours_overdue %> hour(s)
+
+<% if @line_items.any? %>
+Overdue Items:
+<% @line_items.each do |item| %>
+  - <%= item.bookable&.name %> x<%= item.quantity %>
+<% end %>
+<% end %>
+
+Please return the equipment immediately or contact us to arrange an extension.
+Late fees may apply.
+
+Thanks,
+The RentBooq Team

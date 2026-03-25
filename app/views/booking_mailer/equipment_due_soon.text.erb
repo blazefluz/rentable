@@ -1,0 +1,19 @@
+Hi <%= @customer_name %>,
+
+This is a reminder that your rental equipment is DUE BACK IN 2 HOURS.
+
+Booking Reference: <%= @reference_number %>
+Due Back By: <%= @end_date %>
+
+<% if @line_items.any? %>
+Items to Return:
+<% @line_items.each do |item| %>
+  - <%= item.bookable&.name %> x<%= item.quantity %>
+<% end %>
+<% end %>
+
+Please ensure all equipment is returned on time to avoid late fees.
+If you need an extension, contact us as soon as possible.
+
+Thanks,
+The RentBooq Team

@@ -1,0 +1,27 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <p>Hi <%= @customer_name %>,</p>
+
+    <p><strong>Your rental equipment is overdue.</strong> It was due back at <%= @end_date %> and is now <%= @hours_overdue %> hour(s) past the return time.</p>
+
+    <table>
+      <tr><td><strong>Booking Reference:</strong></td><td><%= @reference_number %></td></tr>
+      <tr><td><strong>Was Due Back:</strong></td><td><%= @end_date %></td></tr>
+      <tr><td><strong>Hours Overdue:</strong></td><td><%= @hours_overdue %> hour(s)</td></tr>
+    </table>
+
+    <% if @line_items.any? %>
+      <h3>Overdue Items</h3>
+      <ul>
+        <% @line_items.each do |item| %>
+          <li><%= item.bookable&.name %> &times; <%= item.quantity %></li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <p>Please return the equipment immediately or contact us to arrange an extension. Late fees may apply.</p>
+
+    <p>Thanks,<br>The RentBooq Team</p>
+  </body>
+</html>

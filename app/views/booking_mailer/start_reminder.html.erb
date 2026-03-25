@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <p>Hi <%= @customer_name %>,</p>
+
+    <p>Just a reminder that your rental starts <strong>tomorrow</strong>.</p>
+
+    <table>
+      <tr><td><strong>Booking Reference:</strong></td><td><%= @reference_number %></td></tr>
+      <tr><td><strong>Start Date:</strong></td><td><%= @start_date %></td></tr>
+      <tr><td><strong>End Date:</strong></td><td><%= @end_date %></td></tr>
+      <% if @venue.present? %>
+        <tr><td><strong>Venue:</strong></td><td><%= @venue %></td></tr>
+      <% end %>
+    </table>
+
+    <% if @line_items.any? %>
+      <h3>Items in Your Booking</h3>
+      <ul>
+        <% @line_items.each do |item| %>
+          <li><%= item.bookable&.name %> &times; <%= item.quantity %></li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <p>Please ensure you are ready to receive your equipment at the scheduled time.</p>
+
+    <p>If you have any questions, please reply to this email or contact us directly.</p>
+
+    <p>Thanks,<br>The RentBooq Team</p>
+  </body>
+</html>

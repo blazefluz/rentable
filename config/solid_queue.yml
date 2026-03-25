@@ -26,6 +26,18 @@ production:
       queue: default
       description: "Check if waitlisted items are available and notify customers"
 
+    send_booking_lifecycle_notifications:
+      class: SendBookingLifecycleNotificationsJob
+      schedule: "0 * * * *"  # Every hour on the hour
+      queue: default
+      description: "Send 24h start reminders, 2h equipment due reminders, and overdue alerts"
+
+    send_invoice_overdue_notifications:
+      class: SendInvoiceOverdueNotificationsJob
+      schedule: "0 8 * * *"  # Daily at 8 AM
+      queue: default
+      description: "Send overdue notices for invoices 1+ day past due date"
+
 development:
   dispatchers:
     - polling_interval: 1
@@ -46,6 +58,16 @@ development:
     check_waitlist_availability:
       class: CheckWaitlistAvailabilityJob
       schedule: "0 * * * *"
+      queue: default
+
+    send_booking_lifecycle_notifications:
+      class: SendBookingLifecycleNotificationsJob
+      schedule: "0 * * * *"
+      queue: default
+
+    send_invoice_overdue_notifications:
+      class: SendInvoiceOverdueNotificationsJob
+      schedule: "0 8 * * *"
       queue: default
 
 test:

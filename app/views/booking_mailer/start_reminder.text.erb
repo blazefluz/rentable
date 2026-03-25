@@ -1,0 +1,24 @@
+Hi <%= @customer_name %>,
+
+Just a reminder that your rental starts TOMORROW.
+
+Booking Reference: <%= @reference_number %>
+Start Date: <%= @start_date %>
+End Date: <%= @end_date %>
+<% if @venue.present? %>
+Venue: <%= @venue %>
+<% end %>
+
+<% if @line_items.any? %>
+Items in Your Booking:
+<% @line_items.each do |item| %>
+  - <%= item.bookable&.name %> x<%= item.quantity %>
+<% end %>
+<% end %>
+
+Please ensure you are ready to receive your equipment at the scheduled time.
+
+If you have any questions, please reply to this email or contact us directly.
+
+Thanks,
+The RentBooq Team

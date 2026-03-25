@@ -7,7 +7,7 @@ class Product < ApplicationRecord
   has_paper_trail
 
   # Tenant association
-  belongs_to :company, optional: true
+  belongs_to :company
 
   # Associations
   has_many :kit_items, dependent: :destroy
@@ -246,8 +246,15 @@ class Product < ApplicationRecord
 
   # Get count of available instances for a date range
   def available_instances_count(start_date, end_date)
-    product_instances.available_instances.count
-    # TODO: Filter by booking conflicts
+    booked_instance_ids = BookingLineItem
+      .joins(:booking, :product_instances)
+      .where(bookable: self)
+      .where("bookings.start_date <= ? AND bookings.end_date >= ?", end_date, start_date)
+      .where.not(bookings: { status: Booking.statuses[:cancelled] })
+      .pluck("product_instances.id")
+      .uniq
+
+    product_instances.available_instances.where.not(id: booked_instance_ids).count
   end
 
   # Get available instances for booking

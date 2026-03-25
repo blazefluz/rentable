@@ -119,6 +119,31 @@ Manage companies, subscriptions, and tenant isolation.
 
 ---
 
+### 6. ✅ UAT Manager (User Acceptance Testing)
+
+**Location**: `uat-manager/`
+
+Coordinates User Acceptance Testing — validating features meet business requirements before release.
+
+**Use when you need to**:
+
+- Create UAT test plans from user stories
+- Walk through end-to-end workflows as a real user
+- Obtain formal sign-off before a release
+- Track UAT defects and produce completion reports
+- Manage UAT environments and test data
+
+**Key Features**:
+
+- UAT test plan and test case templates
+- Rentable platform UAT scenarios (bookings, payments, returns, portal, multi-tenancy)
+- Defect report templates with severity/priority
+- UAT environment setup and seed data scripts
+- Sign-off checklist and completion report templates
+- UAT release workflow (Plan → Prepare → Execute → Sign-off → Release)
+
+---
+
 ## Quick Start
 
 ### Using Skills

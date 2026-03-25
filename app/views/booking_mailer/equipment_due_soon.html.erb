@@ -1,0 +1,26 @@
+<!DOCTYPE html>
+<html>
+  <body>
+    <p>Hi <%= @customer_name %>,</p>
+
+    <p>This is a reminder that your rental equipment is <strong>due back in 2 hours</strong>.</p>
+
+    <table>
+      <tr><td><strong>Booking Reference:</strong></td><td><%= @reference_number %></td></tr>
+      <tr><td><strong>Due Back By:</strong></td><td><%= @end_date %></td></tr>
+    </table>
+
+    <% if @line_items.any? %>
+      <h3>Items to Return</h3>
+      <ul>
+        <% @line_items.each do |item| %>
+          <li><%= item.bookable&.name %> &times; <%= item.quantity %></li>
+        <% end %>
+      </ul>
+    <% end %>
+
+    <p>Please ensure all equipment is returned on time to avoid late fees. If you need an extension, contact us as soon as possible.</p>
+
+    <p>Thanks,<br>The RentBooq Team</p>
+  </body>
+</html>

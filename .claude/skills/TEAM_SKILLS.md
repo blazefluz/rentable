@@ -66,13 +66,19 @@ Security audits, penetration testing, compliance.
 Product strategy and feature prioritization.
 - **Key Areas**: Roadmaps, user stories, metrics
 
+### 14. ✅ UAT Manager
+
+User Acceptance Testing — test plans, sign-off, and defect tracking.
+
+- **Key Areas**: UAT scenarios, defect reports, sign-off checklists, completion reports
+
 ---
 
-## Total Skills: 13
+## Total Skills: 14
 
 ### Breakdown
 - **Business Operations**: 5 skills
-- **Development Team**: 8 skills
+- **Development Team**: 9 skills
 
 ### Total Documentation
 - **~5,500 lines** of detailed documentation

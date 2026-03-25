@@ -94,4 +94,80 @@ class BookingMailer < ApplicationMailer
       subject: "Booking Cancelled - #{@reference_number}"
     )
   end
+
+  # Send 24-hour start reminder
+  def start_reminder(booking)
+    @booking = booking
+    @customer_name = booking.customer_name
+    @reference_number = booking.reference_number
+    @start_date = booking.start_date.strftime('%B %d, %Y at %I:%M %p')
+    @end_date = booking.end_date.strftime('%B %d, %Y at %I:%M %p')
+    @venue = booking.venue_location&.name
+    @line_items = booking.booking_line_items.includes(:bookable)
+
+    mail(
+      to: booking.customer_email,
+      subject: "Your rental starts tomorrow - #{@reference_number}"
+    )
+  end
+
+  # Send 2-hour equipment due reminder
+  def equipment_due_soon(booking)
+    @booking = booking
+    @customer_name = booking.customer_name
+    @reference_number = booking.reference_number
+    @end_date = booking.end_date.strftime('%B %d, %Y at %I:%M %p')
+    @line_items = booking.booking_line_items.includes(:bookable)
+
+    mail(
+      to: booking.customer_email,
+      subject: "Equipment due back in 2 hours - #{@reference_number}"
+    )
+  end
+
+  # Send overdue equipment alert (1h after end_date)
+  def equipment_overdue(booking)
+    @booking = booking
+    @customer_name = booking.customer_name
+    @reference_number = booking.reference_number
+    @end_date = booking.end_date.strftime('%B %d, %Y at %I:%M %p')
+    @hours_overdue = ((Time.current - booking.end_date) / 1.hour).round
+    @line_items = booking.booking_line_items.includes(:bookable)
+
+    mail(
+      to: booking.customer_email,
+      subject: "OVERDUE: Equipment not returned - #{@reference_number}"
+    )
+  end
+
+  # Send damage found notification after checkin inspection
+  def damage_found(inspection)
+    @inspection    = inspection
+    @booking       = inspection.booking
+    @customer_name = @booking.customer_name
+    @reference_number = @booking.reference_number
+    @damaged_items = inspection.inspection_items.select(&:damage_found?)
+    @inspection_id = inspection.id
+
+    mail(
+      to: @booking.customer_email,
+      subject: "Damage noted on return - #{@reference_number}"
+    )
+  end
+
+  # Send invoice overdue notification
+  def invoice_overdue(invoice)
+    @invoice = invoice
+    @booking = invoice.booking
+    @customer_name = @booking.customer_name
+    @invoice_number = invoice.invoice_number
+    @due_date = invoice.due_date.strftime('%B %d, %Y')
+    @days_overdue = (Date.today - invoice.due_date).to_i
+    @balance_due = Money.new(invoice.balance_cents, invoice.balance_currency).format
+
+    mail(
+      to: @booking.customer_email,
+      subject: "Invoice Overdue - #{@invoice_number}"
+    )
+  end
 end

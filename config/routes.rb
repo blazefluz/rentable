@@ -114,6 +114,9 @@ Rails.application.routes.draw do
           end
         end
 
+        # Inspection flow (checkout & checkin)
+        resources :inspections, controller: 'inspections', only: [:index, :show, :create]
+
         # Nested comments resource
         resources :comments, controller: 'booking_comments', only: [:index, :create, :destroy]
 
@@ -382,6 +385,9 @@ Rails.application.routes.draw do
       get 'ar_reports/summary', to: 'ar_reports#summary'
       get 'ar_reports/by_client', to: 'ar_reports#by_client'
       get 'ar_reports/overdue_list', to: 'ar_reports#overdue_list'
+
+      # Cash Flow Forecast
+      get 'cash_flow_forecast', to: 'cash_flow_forecasts#show'
 
       # Document Number Sequences
       resources :document_number_sequences, only: [:index, :show, :update] do

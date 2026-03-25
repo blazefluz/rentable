@@ -18,6 +18,9 @@ class Booking < ApplicationRecord
   has_many :payments, dependent: :destroy
   has_many :booking_comments, dependent: :destroy
   has_many :damage_reports, dependent: :destroy
+  has_many :inspections, class_name: "BookingInspection", dependent: :destroy
+  has_one  :checkout_inspection, -> { where(inspection_type: 0) }, class_name: "BookingInspection"
+  has_one  :checkin_inspection,  -> { where(inspection_type: 1) }, class_name: "BookingInspection"
   has_many :contracts, dependent: :destroy
   has_many :invoices, dependent: :destroy
   has_many :receipts, dependent: :destroy
@@ -126,6 +129,7 @@ class Booking < ApplicationRecord
   before_validation :generate_reference_number, on: :create
   before_validation :calculate_total_price
   after_commit :update_line_item_days, if: :saved_change_to_start_date_or_end_date?
+  after_commit :enqueue_confirmation_email, on: [:create, :update], if: :should_send_confirmation_email?
 
   # Scopes
   scope :active, -> { where.not(status: [:cancelled]).where(deleted: false) }
@@ -870,5 +874,13 @@ class Booking < ApplicationRecord
         errors.add(:base, "#{bookable.name} is not available for the selected dates")
       end
     end
+  end
+
+  def should_send_confirmation_email?
+    saved_change_to_status? && status == 'confirmed' && booking_confirmed_email_sent_at.nil?
+  end
+
+  def enqueue_confirmation_email
+    SendBookingConfirmedNotificationJob.perform_later(id)
   end
 end
