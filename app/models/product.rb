@@ -106,10 +106,16 @@ class Product < ApplicationRecord
   validates :name, presence: true
   validates :daily_price_cents, numericality: { greater_than_or_equal_to: 0 }
   validates :quantity, numericality: { greater_than: 0, only_integer: true }
-  validates :barcode, uniqueness: true, allow_blank: true
-  validates :asset_tag, uniqueness: true, allow_blank: true
-  validates :daily_price_currency, inclusion: { in: %w[USD EUR GBP] }
-  validates :weekly_price_currency, inclusion: { in: %w[USD EUR GBP] }
+  validates :barcode, uniqueness: { scope: :company_id }, allow_blank: true
+  validates :asset_tag, uniqueness: { scope: :company_id }, allow_blank: true
+  SUPPORTED_CURRENCIES = Money::Currency.all.map(&:iso_code).map(&:upcase).freeze
+
+  validates :daily_price_currency,   inclusion: { in: SUPPORTED_CURRENCIES }
+  validates :weekly_price_currency,  inclusion: { in: SUPPORTED_CURRENCIES }
+  validates :monthly_price_currency, inclusion: { in: SUPPORTED_CURRENCIES }, allow_blank: true
+  validates :hourly_price_currency,  inclusion: { in: SUPPORTED_CURRENCIES }, allow_blank: true
+  validates :weekend_price_currency, inclusion: { in: SUPPORTED_CURRENCIES }, allow_blank: true
+  validates :sale_price_currency,    inclusion: { in: SUPPORTED_CURRENCIES }, allow_blank: true
 
   # Item type specific validations
   validates :daily_price_cents, presence: true, if: :item_type_rental?
@@ -154,7 +160,7 @@ class Product < ApplicationRecord
   scope :services, -> { where(item_type: :service) }
   scope :low_stock, -> { where('stock_on_hand <= reorder_point AND reorder_point IS NOT NULL').where(item_type: :sale) }
   scope :out_of_stock, -> { where(stock_on_hand: 0, item_type: :sale) }
-  scope :in_stock, -> { where('stock_on_hand > 0', item_type: :sale) }
+  scope :in_stock, -> { where('stock_on_hand > 0').where(item_type: :sale) }
   scope :with_variants, -> { where(has_variants: true) }
   scope :without_variants, -> { where(has_variants: false) }
   scope :taxable, -> { where(taxable: true) }
